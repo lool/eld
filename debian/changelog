@@ -1,5 +1,5 @@
 eld (23.0.0+ds-1) UNRELEASED; urgency=medium
 
-  * Initial release. (Closes: #XXXXXX)
+  * Initial release.
 
- -- Loïc Minier <lool@debian.org>  Wed, 28 Oct 2026 12:00:00 +0000
+ -- Loïc Minier <lool@debian.org>  Wed, 28 Oct 2026 01:37:00 +0100
