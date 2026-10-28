@@ -1,0 +1,332 @@
+From: =?utf-8?q?Lo=C3=AFc_Minier?= <loic.minier@oss.qualcomm.com>
+Date: Wed, 28 Oct 2026 01:21:00 +0100
+Subject: Build against LLVM 23 OptTable API
+
+This reverts upstream commit ee2122dc ("[Driver] Adapt option tables to
+LLVM OptTable API") which adapted ELD to the OptTable API of LLVM main
+(24.x); LLVM 23.x still requires the previous API.
+
+Forwarded: not-needed
+Last-Update: 2026-10-28
+---
+ include/eld/Driver/ARMLinkDriver.h       |  2 +-
+ include/eld/Driver/GnuLdDriver.h         |  2 +-
+ include/eld/Driver/HexagonLinkDriver.h   |  2 +-
+ include/eld/Driver/RISCVLinkDriver.h     |  2 +-
+ include/eld/Driver/TemplateLinkDriver.h  |  2 +-
+ include/eld/Driver/x86_64LinkDriver.h    |  2 +-
+ lib/LinkerWrapper/ARMLinkDriver.cpp      | 22 ++++++++++++++++++++--
+ lib/LinkerWrapper/GnuLdDriver.cpp        | 22 ++++++++++++++++++++--
+ lib/LinkerWrapper/HexagonLinkDriver.cpp  | 23 +++++++++++++++++++++--
+ lib/LinkerWrapper/RISCVLinkDriver.cpp    | 22 ++++++++++++++++++++--
+ lib/LinkerWrapper/TemplateLinkDriver.cpp | 22 ++++++++++++++++++++--
+ lib/LinkerWrapper/x86_64LinkDriver.cpp   | 22 ++++++++++++++++++++--
+ 12 files changed, 127 insertions(+), 18 deletions(-)
+
+diff --git a/include/eld/Driver/ARMLinkDriver.h b/include/eld/Driver/ARMLinkDriver.h
+index 5f8873d..7920647 100644
+--- a/include/eld/Driver/ARMLinkDriver.h
++++ b/include/eld/Driver/ARMLinkDriver.h
+@@ -19,7 +19,7 @@ class DiagnosticEngine;
+ }
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_ARMLinkOptTable : public llvm::opt::OptTable {
++class OPT_ARMLinkOptTable : public llvm::opt::GenericOptTable {
+ public:
+   enum {
+     INVALID = 0,
+diff --git a/include/eld/Driver/GnuLdDriver.h b/include/eld/Driver/GnuLdDriver.h
+index ad5e1d8..aabd52e 100644
+--- a/include/eld/Driver/GnuLdDriver.h
++++ b/include/eld/Driver/GnuLdDriver.h
+@@ -40,7 +40,7 @@ class LinkerScript;
+ } // namespace eld
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_GnuLdOptTable : public llvm::opt::OptTable {
++class OPT_GnuLdOptTable : public llvm::opt::GenericOptTable {
+ public:
+   enum {
+     INVALID = 0,
+diff --git a/include/eld/Driver/HexagonLinkDriver.h b/include/eld/Driver/HexagonLinkDriver.h
+index f954dca..788a5cb 100644
+--- a/include/eld/Driver/HexagonLinkDriver.h
++++ b/include/eld/Driver/HexagonLinkDriver.h
+@@ -14,7 +14,7 @@
+ #include "llvm/ADT/StringRef.h"
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_HexagonLinkOptTable : public llvm::opt::OptTable {
++class OPT_HexagonLinkOptTable : public llvm::opt::GenericOptTable {
+ public:
+   // Create enum with OPT_xxx values for each option in DarwinLdOptions.td
+   enum {
+diff --git a/include/eld/Driver/RISCVLinkDriver.h b/include/eld/Driver/RISCVLinkDriver.h
+index ac9f8cd..0519e58 100644
+--- a/include/eld/Driver/RISCVLinkDriver.h
++++ b/include/eld/Driver/RISCVLinkDriver.h
+@@ -14,7 +14,7 @@
+ #include "llvm/ADT/StringRef.h"
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_RISCVLinkOptTable : public llvm::opt::OptTable {
++class OPT_RISCVLinkOptTable : public llvm::opt::GenericOptTable {
+ public:
+   enum {
+     INVALID = 0,
+diff --git a/include/eld/Driver/TemplateLinkDriver.h b/include/eld/Driver/TemplateLinkDriver.h
+index 609f408..06bccdd 100644
+--- a/include/eld/Driver/TemplateLinkDriver.h
++++ b/include/eld/Driver/TemplateLinkDriver.h
+@@ -14,7 +14,7 @@
+ #include "llvm/ADT/StringRef.h"
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_TemplateLinkOptTable : public llvm::opt::OptTable {
++class OPT_TemplateLinkOptTable : public llvm::opt::GenericOptTable {
+ public:
+   enum {
+     INVALID = 0,
+diff --git a/include/eld/Driver/x86_64LinkDriver.h b/include/eld/Driver/x86_64LinkDriver.h
+index 3b07b8f..bfb9bda 100644
+--- a/include/eld/Driver/x86_64LinkDriver.h
++++ b/include/eld/Driver/x86_64LinkDriver.h
+@@ -16,7 +16,7 @@
+ #include "llvm/ADT/StringRef.h"
+ 
+ // Create OptTable class for parsing actual command line arguments
+-class OPT_x86_64LinkOptTable : public llvm::opt::OptTable {
++class OPT_x86_64LinkOptTable : public llvm::opt::GenericOptTable {
+ public:
+   enum {
+     INVALID = 0,
+diff --git a/lib/LinkerWrapper/ARMLinkDriver.cpp b/lib/LinkerWrapper/ARMLinkDriver.cpp
+index a739e86..ec6c0ec 100644
+--- a/lib/LinkerWrapper/ARMLinkDriver.cpp
++++ b/lib/LinkerWrapper/ARMLinkDriver.cpp
+@@ -21,8 +21,25 @@ using namespace llvm;
+ using namespace llvm::opt;
+ using namespace eld;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/ARMLinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
++
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/ARMLinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ARMLinkOptTable::ID, KIND,        \
++      ARMLinkOptTable::GROUP, ARMLinkOptTable::ALIAS, ALIASARGS, FLAGS,        \
++      VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/ARMLinkerOptions.inc"
++#undef OPTION
++};
+ 
+ std::optional<Triple>
+ ARMLinkDriver::ParseEmulation(std::string pEmulation,
+@@ -42,7 +59,8 @@ ARMLinkDriver::ParseEmulation(std::string pEmulation,
+   return result;
+ }
+ 
+-OPT_ARMLinkOptTable::OPT_ARMLinkOptTable() : OptTable(optionTables()) {}
++OPT_ARMLinkOptTable::OPT_ARMLinkOptTable()
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ ARMLinkDriver *ARMLinkDriver::Create(eld::LinkerConfig &C,
+                                      std::string InferredArch) {
+diff --git a/lib/LinkerWrapper/GnuLdDriver.cpp b/lib/LinkerWrapper/GnuLdDriver.cpp
+index 0a7826c..4323f33 100644
+--- a/lib/LinkerWrapper/GnuLdDriver.cpp
++++ b/lib/LinkerWrapper/GnuLdDriver.cpp
+@@ -56,10 +56,28 @@ using namespace llvm;
+ using namespace llvm::opt;
+ using namespace eld;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/GnuLinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
+ 
+-OPT_GnuLdOptTable::OPT_GnuLdOptTable() : OptTable(optionTables()) {}
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/GnuLinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, GnuLdOptTable::ID, KIND,          \
++      GnuLdOptTable::GROUP, GnuLdOptTable::ALIAS, ALIASARGS, FLAGS,            \
++      VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/GnuLinkerOptions.inc"
++#undef OPTION
++};
++
++OPT_GnuLdOptTable::OPT_GnuLdOptTable()
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ GnuLdDriver::GnuLdDriver(LinkerConfig &C, DriverFlavor F)
+     : Config(C), DiagEngine(C.getDiagEngine()), m_Script(DiagEngine),
+diff --git a/lib/LinkerWrapper/HexagonLinkDriver.cpp b/lib/LinkerWrapper/HexagonLinkDriver.cpp
+index b9fd563..3cd27e6 100644
+--- a/lib/LinkerWrapper/HexagonLinkDriver.cpp
++++ b/lib/LinkerWrapper/HexagonLinkDriver.cpp
+@@ -21,10 +21,29 @@
+ using namespace llvm;
+ using namespace llvm::opt;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/HexagonLinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
+ 
+-OPT_HexagonLinkOptTable::OPT_HexagonLinkOptTable() : OptTable(optionTables()) {}
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/HexagonLinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, HexagonLinkOptTable::ID, KIND,    \
++      HexagonLinkOptTable::GROUP, HexagonLinkOptTable::ALIAS, ALIASARGS,       \
++      FLAGS, VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR,       \
++      VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/HexagonLinkerOptions.inc"
++#undef OPTION
++};
++
++OPT_HexagonLinkOptTable::OPT_HexagonLinkOptTable()
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ HexagonLinkDriver *HexagonLinkDriver::Create(eld::LinkerConfig &C,
+ 
+diff --git a/lib/LinkerWrapper/RISCVLinkDriver.cpp b/lib/LinkerWrapper/RISCVLinkDriver.cpp
+index e6b4eaa..59359a4 100644
+--- a/lib/LinkerWrapper/RISCVLinkDriver.cpp
++++ b/lib/LinkerWrapper/RISCVLinkDriver.cpp
+@@ -20,8 +20,25 @@ using namespace llvm;
+ using namespace llvm::opt;
+ using namespace eld;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/RISCVLinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
++
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/RISCVLinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, RISCVLinkOptTable::ID, KIND,      \
++      RISCVLinkOptTable::GROUP, RISCVLinkOptTable::ALIAS, ALIASARGS, FLAGS,    \
++      VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/RISCVLinkerOptions.inc"
++#undef OPTION
++};
+ 
+ static Triple ParseEmulation(std::string pEmulation, Triple &triple,
+                              DiagnosticEngine *DiagEngine) {
+@@ -35,7 +52,8 @@ static Triple ParseEmulation(std::string pEmulation, Triple &triple,
+   return result;
+ }
+ 
+-OPT_RISCVLinkOptTable::OPT_RISCVLinkOptTable() : OptTable(optionTables()) {}
++OPT_RISCVLinkOptTable::OPT_RISCVLinkOptTable()
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ RISCVLinkDriver *RISCVLinkDriver::Create(eld::LinkerConfig &C,
+                                          std::string InferredArch) {
+diff --git a/lib/LinkerWrapper/TemplateLinkDriver.cpp b/lib/LinkerWrapper/TemplateLinkDriver.cpp
+index 616f249..3de7066 100644
+--- a/lib/LinkerWrapper/TemplateLinkDriver.cpp
++++ b/lib/LinkerWrapper/TemplateLinkDriver.cpp
+@@ -20,8 +20,26 @@ using namespace llvm;
+ using namespace llvm::opt;
+ using namespace eld;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/TemplateLinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
++
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/TemplateLinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)    \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, TemplateLinkOptTable::ID, KIND,   \
++      TemplateLinkOptTable::GROUP, TemplateLinkOptTable::ALIAS, ALIASARGS,     \
++      FLAGS, VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR,       \
++      VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/TemplateLinkerOptions.inc"
++#undef OPTION
++};
+ 
+ static Triple ParseEmulation(std::string pEmulation, Triple &triple,
+                              DiagnosticEngine *DiagEngine) {
+@@ -36,7 +54,7 @@ static Triple ParseEmulation(std::string pEmulation, Triple &triple,
+ }
+ 
+ OPT_TemplateLinkOptTable::OPT_TemplateLinkOptTable()
+-    : OptTable(optionTables()) {}
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ TemplateLinkDriver *TemplateLinkDriver::Create(eld::LinkerConfig &C,
+                                                std::string InferredArch) {
+diff --git a/lib/LinkerWrapper/x86_64LinkDriver.cpp b/lib/LinkerWrapper/x86_64LinkDriver.cpp
+index 1b031b0..ff470e8 100644
+--- a/lib/LinkerWrapper/x86_64LinkDriver.cpp
++++ b/lib/LinkerWrapper/x86_64LinkDriver.cpp
+@@ -14,10 +14,28 @@
+ using namespace llvm;
+ using namespace llvm::opt;
+ 
+-#define OPTTABLE_CODE
++#define OPTTABLE_STR_TABLE_CODE
+ #include "eld/Driver/x86_64LinkerOptions.inc"
++#undef OPTTABLE_STR_TABLE_CODE
+ 
+-OPT_x86_64LinkOptTable::OPT_x86_64LinkOptTable() : OptTable(optionTables()) {}
++#define OPTTABLE_PREFIXES_TABLE_CODE
++#include "eld/Driver/x86_64LinkerOptions.inc"
++#undef OPTTABLE_PREFIXES_TABLE_CODE
++
++static constexpr llvm::opt::OptTable::Info infoTable[] = {
++#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
++               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
++               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
++  LLVM_CONSTRUCT_OPT_INFO(                                                     \
++      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, x86_64LinkOptTable::ID, KIND,     \
++      x86_64LinkOptTable::GROUP, x86_64LinkOptTable::ALIAS, ALIASARGS, FLAGS,  \
++      VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET),
++#include "eld/Driver/x86_64LinkerOptions.inc"
++#undef OPTION
++};
++
++OPT_x86_64LinkOptTable::OPT_x86_64LinkOptTable()
++    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
+ 
+ x86_64LinkDriver *x86_64LinkDriver::Create(eld::LinkerConfig &C,
+                                            std::string InferredArch) {
