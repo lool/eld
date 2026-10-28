@@ -20,10 +20,9 @@ Package: eld
 Architecture: any
 Depends:
  python3:any,
+ python3-yaml,
  ${misc:Depends},
  ${shlibs:Depends},
-Recommends:
- python3-yaml,
 Suggests:
  clang,
  vim-addon-manager,
@@ -39,6 +38,6 @@ Description: Embedded Linker, an ELF linker for embedded systems
  reproduce functionality and a linker plugin API.
  .
  The linker is installed as /usr/bin/ld.eld; per-target driver names
- (aarch64-link, arm-link, hexagon-link, riscv-link and x86_64-link) as
- well as the plugin API headers and library are available under
- /usr/lib/eld.
+ (aarch64-link, arm-link, hexagon-link, riscv-link and x86_64-link), the
+ YAMLMapParser map file tool, and the plugin API headers and library are
+ available under /usr/lib/eld.

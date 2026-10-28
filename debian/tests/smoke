@@ -10,20 +10,24 @@ int value = 42;
 void _start(void) { for (;;) value++; }
 EOC
 
+# triple:driver:emulation:machine (emulation "-" means driver default)
 for spec in \
-    aarch64-linux-gnu:aarch64-link:AArch64 \
-    arm-none-eabi:arm-link:ARM \
-    riscv64-linux-gnu:riscv-link:RISC-V \
-    x86_64-linux-gnu:x86_64-link:X86-64 \
-    hexagon-unknown-elf:hexagon-link:Hexagon; do
-    triple=${spec%%:*}
-    rest=${spec#*:}
-    driver=${rest%%:*}
-    machine=${rest#*:}
-    echo "== $triple ($driver)"
+    aarch64-linux-gnu:aarch64-link:-:AArch64 \
+    arm-none-eabi:arm-link:-:ARM \
+    riscv32-unknown-elf:riscv-link:-:RISC-V \
+    riscv64-linux-gnu:riscv-link:elf64lriscv:RISC-V \
+    x86_64-linux-gnu:x86_64-link:-:X86-64 \
+    hexagon-unknown-elf:hexagon-link:-:Hexagon; do
+    IFS=: read -r triple driver emulation machine <<EOS
+$spec
+EOS
+    emul=
+    [ "$emulation" = - ] || emul="-m $emulation"
+    echo "== $triple ($driver $emul)"
     clang --target="$triple" -ffreestanding -fno-pic -O1 -c start.c \
         -o "start-$triple.o"
-    "/usr/lib/eld/bin/$driver" -static -e _start "start-$triple.o" \
+    # shellcheck disable=SC2086
+    "/usr/lib/eld/bin/$driver" $emul -static -e _start "start-$triple.o" \
         -o "start-$triple.elf"
     llvm-readelf -h "start-$triple.elf" | grep -E "Machine:.*$machine"
 done
