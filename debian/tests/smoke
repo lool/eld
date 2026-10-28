@@ -1,0 +1,33 @@
+#!/bin/sh
+# Link a trivial freestanding program for each supported target and check
+# the result with llvm-readelf.
+set -eu
+
+cd "${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+
+cat > start.c <<EOC
+int value = 42;
+void _start(void) { for (;;) value++; }
+EOC
+
+for spec in \
+    aarch64-linux-gnu:aarch64-link:AArch64 \
+    arm-none-eabi:arm-link:ARM \
+    riscv64-linux-gnu:riscv-link:RISC-V \
+    x86_64-linux-gnu:x86_64-link:X86-64 \
+    hexagon-unknown-elf:hexagon-link:Hexagon; do
+    triple=${spec%%:*}
+    rest=${spec#*:}
+    driver=${rest%%:*}
+    machine=${rest#*:}
+    echo "== $triple ($driver)"
+    clang --target="$triple" -ffreestanding -fno-pic -O1 -c start.c \
+        -o "start-$triple.o"
+    "/usr/lib/eld/bin/$driver" -static -e _start "start-$triple.o" \
+        -o "start-$triple.elf"
+    llvm-readelf -h "start-$triple.elf" | grep -E "Machine:.*$machine"
+done
+
+echo "== ld.eld -m elf_x86_64"
+ld.eld -m elf_x86_64 -static -e _start start-x86_64-linux-gnu.o -o start.elf
+llvm-readelf -h start.elf | grep -E "Type:.*EXEC"

@@ -30,12 +30,19 @@ override_dh_auto_configure:
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	$(CURDIR)/obj-$(DEB_HOST_GNU_TYPE)/bin/ld.eld --version
+	$(CURDIR)/obj-$(DEB_HOST_GNU_TYPE)/bin/ld.eld --help >/dev/null
 endif
 
 execute_after_dh_auto_install:
 	# Move architecture-independent data out of the private prefix.
 	mkdir -p debian/eld/usr/share/eld
 	mv debian/eld$(ELD_PREFIX)/templates debian/eld/usr/share/eld/templates
+	# Upstream installs copies of ld.eld for the per-target driver names;
+	# replace them with symlinks.
+	for l in aarch64-link arm-link hexagon-link riscv-link x86_64-link; do \
+		cmp debian/eld$(ELD_PREFIX)/bin/ld.eld debian/eld$(ELD_PREFIX)/bin/$$l; \
+		ln -sf ld.eld debian/eld$(ELD_PREFIX)/bin/$$l; \
+	done
 	# Example plugin, not useful at runtime.
 	rm debian/eld$(ELD_PREFIX)/lib/libHelloWorldPlugin.so*
 	install -D -m 0644 etc/vim/ftdetect_eld.vim \
