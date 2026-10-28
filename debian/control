@@ -6,6 +6,7 @@ Build-Depends:
  cmake,
  debhelper-compat (= 14),
  git,
+ libpolly-23-dev,
  libzstd-dev,
  llvm-23-dev,
  ninja-build,
