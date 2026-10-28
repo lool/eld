@@ -1,0 +1,39 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# The build system runs "git rev-parse HEAD" in the source tree to embed the
+# revision; make sure it never picks up the packaging repository.
+export GIT_CEILING_DIRECTORIES := $(CURDIR)/..
+export GIT_DIR := $(CURDIR)/debian/no-git-dir
+
+LLVM_VERSION := 23
+LLVM_PREFIX := /usr/lib/llvm-$(LLVM_VERSION)
+ELD_PREFIX := /usr/lib/eld
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_INSTALL_PREFIX=$(ELD_PREFIX) \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DELD_USE_EXTERNAL_LLVM=ON \
+		-DLLVM_DIR=$(LLVM_PREFIX)/lib/cmake/llvm \
+		-DLLVM_TABLEGEN_EXE=$(LLVM_PREFIX)/bin/llvm-tblgen \
+		-DELD_TARGETS_TO_BUILD="Hexagon;AArch64;ARM;RISCV;X86" \
+		-DLLVM_ENABLE_SPHINX=OFF \
+		-DELD_INCLUDE_TESTS=OFF
+
+# Upstream tests need an LLVM source tree and are disabled for builds
+# against an external LLVM; do a smoke test instead.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(CURDIR)/obj-$(DEB_HOST_GNU_TYPE)/bin/ld.eld --version
+endif
+
+execute_after_dh_auto_install:
+	# Move architecture-independent data out of the private prefix.
+	mkdir -p debian/eld/usr/share/eld
+	mv debian/eld$(ELD_PREFIX)/templates debian/eld/usr/share/eld/templates
+	install -D -m 0644 etc/vim/ftdetect_eld.vim \
+		debian/eld/usr/share/vim/addons/ftdetect/eld.vim

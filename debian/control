@@ -1,0 +1,41 @@
+Source: eld
+Section: devel
+Priority: optional
+Maintainer: Loïc Minier <lool@debian.org>
+Build-Depends:
+ cmake,
+ debhelper-compat (= 14),
+ git,
+ llvm-23-dev,
+ ninja-build,
+Standards-Version: 4.7.4
+Homepage: https://github.com/qualcomm/eld
+Vcs-Browser: https://salsa.debian.org/debian/eld
+Vcs-Git: https://salsa.debian.org/debian/eld.git
+Rules-Requires-Root: no
+
+Package: eld
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Suggests:
+ clang,
+ python3,
+ python3-yaml,
+ vim-addon-manager,
+Description: Embedded Linker, an ELF linker for embedded systems
+ ELD is an ELF linker designed to meet the needs of embedded software
+ projects. It aims to be a drop-in replacement for the GNU linker, with a
+ smaller memory footprint, faster link times and a customizable link
+ behavior.
+ .
+ ELD supports the Hexagon, ARM, AArch64, RISC-V and x86-64 targets and
+ provides static, dynamic and partial linking, LTO, GNU ld compatible
+ command-line options and linker scripts, detailed map files, a
+ reproduce functionality and a linker plugin API.
+ .
+ The linker is installed as /usr/bin/ld.eld; per-target driver names
+ (aarch64-link, arm-link, hexagon-link, riscv-link and x86_64-link) as
+ well as the plugin API headers and library are available under
+ /usr/lib/eld.

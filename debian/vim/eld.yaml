@@ -1,0 +1,5 @@
+addon: eld
+description: "Syntax highlighting for ELD linker scripts and map files"
+files:
+  - syntax/eld.vim
+  - ftdetect/eld.vim
