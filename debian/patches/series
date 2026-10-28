@@ -1,1 +1,2 @@
 Build-against-LLVM-23-OptTable-API.patch
+Link-against-libLLVM-when-LLVM_LINK_LLVM_DYLIB-is-set.patch
