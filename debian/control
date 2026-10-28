@@ -19,12 +19,13 @@ Rules-Requires-Root: no
 Package: eld
 Architecture: any
 Depends:
+ python3:any,
  ${misc:Depends},
  ${shlibs:Depends},
+Recommends:
+ python3-yaml,
 Suggests:
  clang,
- python3,
- python3-yaml,
  vim-addon-manager,
 Description: Embedded Linker, an ELF linker for embedded systems
  ELD is an ELF linker designed to meet the needs of embedded software

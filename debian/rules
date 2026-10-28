@@ -22,7 +22,8 @@ override_dh_auto_configure:
 		-DLLVM_TABLEGEN_EXE=$(LLVM_PREFIX)/bin/llvm-tblgen \
 		-DELD_TARGETS_TO_BUILD="Hexagon;AArch64;ARM;RISCV;X86" \
 		-DLLVM_ENABLE_SPHINX=OFF \
-		-DELD_INCLUDE_TESTS=OFF
+		-DELD_INCLUDE_TESTS=OFF \
+		-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
 
 # Upstream tests need an LLVM source tree and are disabled for builds
 # against an external LLVM; do a smoke test instead.
@@ -35,5 +36,7 @@ execute_after_dh_auto_install:
 	# Move architecture-independent data out of the private prefix.
 	mkdir -p debian/eld/usr/share/eld
 	mv debian/eld$(ELD_PREFIX)/templates debian/eld/usr/share/eld/templates
+	# Example plugin, not useful at runtime.
+	rm debian/eld$(ELD_PREFIX)/lib/libHelloWorldPlugin.so*
 	install -D -m 0644 etc/vim/ftdetect_eld.vim \
 		debian/eld/usr/share/vim/addons/ftdetect/eld.vim

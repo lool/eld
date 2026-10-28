@@ -1,0 +1,28 @@
+From: =?utf-8?q?Lo=C3=AFc_Minier?= <loic.minier@oss.qualcomm.com>
+Date: Wed, 28 Oct 2026 01:28:43 +0100
+Subject: Allow overriding CMAKE_INSTALL_RPATH_USE_LINK_PATH
+
+Distributions usually do not want an RPATH pointing at the LLVM library
+directory, as libLLVM is in the default library search path.
+
+Forwarded: no
+Last-Update: 2026-10-28
+---
+ CMakeLists.txt | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1d8d280..38ae262 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -208,7 +208,9 @@ if(APPLE)
+   set(CMAKE_INSTALL_RPATH "@loader_path/../lib")
+ elseif(UNIX)
+   set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
+-  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
++  if(NOT DEFINED CMAKE_INSTALL_RPATH_USE_LINK_PATH)
++    set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
++  endif()
+   set(CMAKE_INSTALL_RPATH "\$ORIGIN/../lib")
+ endif()
+ 
