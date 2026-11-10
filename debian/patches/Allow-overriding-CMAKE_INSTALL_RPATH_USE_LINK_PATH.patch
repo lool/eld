@@ -12,12 +12,12 @@ Last-Update: 2026-10-28
  1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 1d8d280..38ae262 100755
+index 91ea9f0..2ab074e 100755
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -208,7 +208,9 @@ if(APPLE)
-   set(CMAKE_INSTALL_RPATH "@loader_path/../lib")
- elseif(UNIX)
+@@ -198,7 +198,9 @@ endif()
+ 
+ if(UNIX)
    set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 -  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 +  if(NOT DEFINED CMAKE_INSTALL_RPATH_USE_LINK_PATH)

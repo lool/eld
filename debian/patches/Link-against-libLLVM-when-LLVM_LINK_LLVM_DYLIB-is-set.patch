@@ -9,14 +9,17 @@ up with two copies of LLVM and aborts at startup with:
   CommandLine Error: Option ... registered more than once!
 
 Link against the LLVM shared library instead of the components in that
-case.
+case. As add_llvm_library() then uses the keyword signature of
+target_link_libraries(), also convert the remaining plain-signature calls
+(TargetInfo libraries and ELDLayout) to the keyword signature.
 
 Forwarded: no
-Last-Update: 2026-10-28
+Last-Update: 2026-11-11
 ---
  CMakeLists.txt                               | 12 ++++++++++++
  lib/Config/CMakeLists.txt                    |  3 ++-
  lib/Input/CMakeLists.txt                     |  4 ++--
+ lib/LayoutMap/CMakeLists.txt                 | 12 ++++++------
  lib/Object/CMakeLists.txt                    |  6 ++----
  lib/Support/CMakeLists.txt                   |  4 ++--
  lib/Target/AArch64/TargetInfo/CMakeLists.txt |  4 ++--
@@ -27,14 +30,14 @@ Last-Update: 2026-10-28
  lib/Target/RISCV/TargetInfo/CMakeLists.txt   |  2 +-
  lib/Target/X86/CMakeLists.txt                |  3 ++-
  lib/Target/X86/TargetInfo/CMakeLists.txt     |  2 +-
- 13 files changed, 33 insertions(+), 19 deletions(-)
+ 14 files changed, 39 insertions(+), 25 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index b4cbb54..1d8d280 100755
+index c38de7a..91ea9f0 100755
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -286,6 +286,18 @@ if(APPLE)
-   endforeach()
+@@ -264,6 +264,18 @@ else()
+   link_directories("${PATH_TO_LLVM_BUILD}/lib")
  endif()
  
 +# Link a target against LLVM component libraries, or against the LLVM
@@ -76,6 +79,26 @@ index c5383b4..fcd1dc8 100644
 -                                       LLVMDebugInfoDWARF)
 +target_link_libraries(ELDInput PRIVATE ELDSupport ELDFragment)
 +eld_target_link_llvm_libraries(ELDInput LLVMDebugInfoDWARF)
+diff --git a/lib/LayoutMap/CMakeLists.txt b/lib/LayoutMap/CMakeLists.txt
+index 9dd4d64..f96e031 100644
+--- a/lib/LayoutMap/CMakeLists.txt
++++ b/lib/LayoutMap/CMakeLists.txt
+@@ -3,9 +3,9 @@ llvm_add_library(ELDLayout STATIC LayoutInfo.cpp
+ 
+ target_link_libraries(
+   ELDLayout
+-  ELDConfig
+-  ELDFragment
+-  ELDSupport
+-  ELDDiagnostics
+-  ELDTarget
+-  ELDSymbolResolver)
++  PRIVATE ELDConfig
++          ELDFragment
++          ELDSupport
++          ELDDiagnostics
++          ELDTarget
++          ELDSymbolResolver)
 diff --git a/lib/Object/CMakeLists.txt b/lib/Object/CMakeLists.txt
 index 18274d5..38ce4db 100644
 --- a/lib/Object/CMakeLists.txt
@@ -103,22 +126,22 @@ index 0e7e49b..a81dc24 100644
 +target_link_libraries(ELDSupport PRIVATE ELDConfig ELDDiagnostics)
 +eld_target_link_llvm_libraries(ELDSupport LLVMDemangle LLVMSupport)
 diff --git a/lib/Target/AArch64/TargetInfo/CMakeLists.txt b/lib/Target/AArch64/TargetInfo/CMakeLists.txt
-index 72db122..738d76d 100644
+index 2c660e6..738d76d 100644
 --- a/lib/Target/AArch64/TargetInfo/CMakeLists.txt
 +++ b/lib/Target/AArch64/TargetInfo/CMakeLists.txt
 @@ -1,3 +1,3 @@
  llvm_add_library(ELDAArch64TargetInfo STATIC AArch64TargetInfo.cpp)
--target_link_libraries(ELDAArch64TargetInfo PRIVATE LLVMAArch64AsmParser
+-target_link_libraries(ELDAArch64TargetInfo LLVMAArch64AsmParser
 -                      LLVMAArch64CodeGen)
 +eld_target_link_llvm_libraries(ELDAArch64TargetInfo LLVMAArch64AsmParser
 +                               LLVMAArch64CodeGen)
 diff --git a/lib/Target/ARM/TargetInfo/CMakeLists.txt b/lib/Target/ARM/TargetInfo/CMakeLists.txt
-index bd2e901..da2aaa1 100644
+index 062f8bb..da2aaa1 100644
 --- a/lib/Target/ARM/TargetInfo/CMakeLists.txt
 +++ b/lib/Target/ARM/TargetInfo/CMakeLists.txt
 @@ -1,2 +1,2 @@
  llvm_add_library(ELDARMTargetInfo STATIC ARMTargetInfo.cpp)
--target_link_libraries(ELDARMTargetInfo PRIVATE LLVMARMAsmParser LLVMARMCodeGen)
+-target_link_libraries(ELDARMTargetInfo LLVMARMAsmParser LLVMARMCodeGen)
 +eld_target_link_llvm_libraries(ELDARMTargetInfo LLVMARMAsmParser LLVMARMCodeGen)
 diff --git a/lib/Target/Hexagon/CMakeLists.txt b/lib/Target/Hexagon/CMakeLists.txt
 index b270ea1..9e78135 100644
@@ -132,12 +155,12 @@ index b270ea1..9e78135 100644
 +                              ELDObject ELDTarget)
 +eld_target_link_llvm_libraries(ELDHexagonLDBackend LLVMHexagonCodeGen)
 diff --git a/lib/Target/Hexagon/TargetInfo/CMakeLists.txt b/lib/Target/Hexagon/TargetInfo/CMakeLists.txt
-index fc9b15b..e338d44 100644
+index 5b01a0f..e338d44 100644
 --- a/lib/Target/Hexagon/TargetInfo/CMakeLists.txt
 +++ b/lib/Target/Hexagon/TargetInfo/CMakeLists.txt
 @@ -1,3 +1,3 @@
  llvm_add_library(ELDHexagonTargetInfo STATIC HexagonTargetInfo.cpp)
--target_link_libraries(ELDHexagonTargetInfo PRIVATE LLVMHexagonAsmParser
+-target_link_libraries(ELDHexagonTargetInfo LLVMHexagonAsmParser
 -                      LLVMHexagonCodeGen)
 +eld_target_link_llvm_libraries(ELDHexagonTargetInfo LLVMHexagonAsmParser
 +                               LLVMHexagonCodeGen)
@@ -153,29 +176,29 @@ index cd196be..1ca8aa5 100644
 +                            ELDTarget)
 +eld_target_link_llvm_libraries(ELDRISCVLDBackend LLVMRISCVCodeGen)
 diff --git a/lib/Target/RISCV/TargetInfo/CMakeLists.txt b/lib/Target/RISCV/TargetInfo/CMakeLists.txt
-index c618772..1535382 100644
+index 66a8738..1535382 100644
 --- a/lib/Target/RISCV/TargetInfo/CMakeLists.txt
 +++ b/lib/Target/RISCV/TargetInfo/CMakeLists.txt
 @@ -1,2 +1,2 @@
  llvm_add_library(ELDRISCVTargetInfo STATIC RISCVTargetInfo.cpp)
--target_link_libraries(ELDRISCVTargetInfo PRIVATE LLVMRISCVAsmParser LLVMRISCVCodeGen)
+-target_link_libraries(ELDRISCVTargetInfo LLVMRISCVAsmParser LLVMRISCVCodeGen)
 +eld_target_link_llvm_libraries(ELDRISCVTargetInfo LLVMRISCVAsmParser LLVMRISCVCodeGen)
 diff --git a/lib/Target/X86/CMakeLists.txt b/lib/Target/X86/CMakeLists.txt
-index 75aa080..35c7ffd 100644
+index 7fe6fbb..0a78f7f 100644
 --- a/lib/Target/X86/CMakeLists.txt
 +++ b/lib/Target/X86/CMakeLists.txt
-@@ -18,4 +18,5 @@ add_subdirectory(TargetInfo)
+@@ -13,4 +13,5 @@ add_subdirectory(TargetInfo)
  
  target_link_libraries(
-   ELDX86LDBackend PRIVATE ELDX86TargetInfo ELDCore ELDFragment ELDObject
+   ELDX86LDBackend PRIVATE ELDx86_64TargetInfo ELDCore ELDFragment ELDObject
 -                             ELDTarget LLVMX86CodeGen)
 +                             ELDTarget)
 +eld_target_link_llvm_libraries(ELDX86LDBackend LLVMX86CodeGen)
 diff --git a/lib/Target/X86/TargetInfo/CMakeLists.txt b/lib/Target/X86/TargetInfo/CMakeLists.txt
-index 81e30b9..4805ccb 100644
+index 6c8a7ec..0e0d294 100644
 --- a/lib/Target/X86/TargetInfo/CMakeLists.txt
 +++ b/lib/Target/X86/TargetInfo/CMakeLists.txt
 @@ -1,2 +1,2 @@
- llvm_add_library(ELDX86TargetInfo STATIC X86TargetInfo.cpp)
--target_link_libraries(ELDX86TargetInfo PRIVATE LLVMX86AsmParser LLVMX86CodeGen)
-+eld_target_link_llvm_libraries(ELDX86TargetInfo LLVMX86AsmParser LLVMX86CodeGen)
+ llvm_add_library(ELDx86_64TargetInfo STATIC x86_64TargetInfo.cpp)
+-target_link_libraries(ELDx86_64TargetInfo LLVMX86AsmParser LLVMX86CodeGen)
++eld_target_link_llvm_libraries(ELDx86_64TargetInfo LLVMX86AsmParser LLVMX86CodeGen)
