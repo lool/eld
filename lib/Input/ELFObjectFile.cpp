@@ -12,6 +12,7 @@
 #include "eld/Support/MsgHandling.h"
 #include "llvm/ADT/StringMap.h"
 #include "llvm/DebugInfo/DWARF/DWARFContext.h"
+#include "llvm/Support/Error.h"
 #include "llvm/Support/MemoryBuffer.h"
 
 using namespace eld;
@@ -20,6 +21,36 @@ ELFObjectFile::ELFObjectFile(Input *I, DiagnosticEngine *DiagEngine)
     : ELFFileBase(I, DiagEngine, InputFile::ELFObjFileKind) {
   if (I->getSize())
     Contents = I->getFileContents();
+}
+
+void ELFObjectFile::setDynamicSections(ELFSection &PGOT, ELFSection &PGOTPLT,
+                                       ELFSection &PPLT, ELFSection &PRelDyn,
+                                       ELFSection &PRelPLT) {
+  GOT = &PGOT;
+  GOTPLT = &PGOTPLT;
+  PLT = &PPLT;
+  RelaDyn = &PRelDyn;
+  // RelaDyn link field is not set because .rel(a).dyn may include dynamic
+  // relocations from sections other than .got. Therefore, its sh_info field is
+  // zero.
+  RelaPLT = &PRelPLT;
+  // .rel(a).plt has sh_info pointing to the .got.plt section, although, it's
+  // not clear why this is needed for dynamic relocation sections.
+  RelaPLT->setLink(GOTPLT);
+
+  GOT->setExcludedFromGC();
+  GOTPLT->setExcludedFromGC();
+  PLT->setExcludedFromGC();
+  RelaDyn->setExcludedFromGC();
+  RelaPLT->setExcludedFromGC();
+}
+
+void ELFObjectFile::setPatchSections(ELFSection &PGOTPatch,
+                                     ELFSection &PRelaPatch) {
+  GOTPatch = &PGOTPatch;
+  RelaPatch = &PRelaPatch;
+  if (RelaPatch)
+    RelaPatch->setLink(GOTPatch);
 }
 
 void ELFObjectFile::createDWARFContext(bool Is32) {
@@ -42,9 +73,11 @@ void ELFObjectFile::createDWARFContext(bool Is32) {
   llvm::Expected<std::unique_ptr<llvm::DWARFContext>> DC =
       llvm::DWARFContext::create(DebugSectMap, Is32 ? 4 : 8);
 
-  // FIXME: Check for error from llvm::Expected here.
-  if (DC)
-    DWARFContext = std::move(*DC);
+  if (!DC) {
+    llvm::consumeError(DC.takeError());
+    return;
+  }
+  DWARFContext = std::move(*DC);
 }
 
 void ELFObjectFile::populateDebugSections() {

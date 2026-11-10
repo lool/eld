@@ -150,11 +150,6 @@ public:
 
   bool isInternal() const { return Type == Internal; }
 
-  /// True for the synthetic script input created for a --defsym assignment.
-  void setIsDefSym() { IsDefSym = true; }
-
-  bool isDefSym() const { return IsDefSym; }
-
   /// -------------------------InputFile support---------------------
   InputFile *getInputFile() const {
     if (!IF)
@@ -211,7 +206,6 @@ protected:
   uint64_t MemberNameHash = 0;
   InputType Type = Default; // The type of input file.
   bool TraceMe = false;
-  bool IsDefSym = false;
   DiagnosticEngine *DiagEngine = nullptr;
   InputFile *ParentScriptFile = nullptr; // Parent script for INPUT/GROUP inputs.
 

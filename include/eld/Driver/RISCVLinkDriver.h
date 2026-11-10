@@ -14,7 +14,7 @@
 #include "llvm/ADT/StringRef.h"
 
 // Create OptTable class for parsing actual command line arguments
-class OPT_RISCVLinkOptTable : public llvm::opt::OptTable {
+class OPT_RISCVLinkOptTable : public llvm::opt::GenericOptTable {
 public:
   enum {
     INVALID = 0,

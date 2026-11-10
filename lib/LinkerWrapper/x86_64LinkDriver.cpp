@@ -14,10 +14,28 @@
 using namespace llvm;
 using namespace llvm::opt;
 
-#define OPTTABLE_CODE
+#define OPTTABLE_STR_TABLE_CODE
 #include "eld/Driver/x86_64LinkerOptions.inc"
+#undef OPTTABLE_STR_TABLE_CODE
 
-OPT_x86_64LinkOptTable::OPT_x86_64LinkOptTable() : OptTable(optionTables()) {}
+#define OPTTABLE_PREFIXES_TABLE_CODE
+#include "eld/Driver/x86_64LinkerOptions.inc"
+#undef OPTTABLE_PREFIXES_TABLE_CODE
+
+static constexpr llvm::opt::OptTable::Info infoTable[] = {
+#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
+               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
+               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)                          \
+  LLVM_CONSTRUCT_OPT_INFO(                                                     \
+      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, x86_64LinkOptTable::ID, KIND,     \
+      x86_64LinkOptTable::GROUP, x86_64LinkOptTable::ALIAS, ALIASARGS, FLAGS,  \
+      VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET),
+#include "eld/Driver/x86_64LinkerOptions.inc"
+#undef OPTION
+};
+
+OPT_x86_64LinkOptTable::OPT_x86_64LinkOptTable()
+    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
 
 x86_64LinkDriver *x86_64LinkDriver::Create(eld::LinkerConfig &C,
                                            std::string InferredArch) {
@@ -61,12 +79,9 @@ x86_64LinkDriver::parseOptions(ArrayRef<const char *> Args,
                      /*ShowAllAliases=*/true);
     return LINK_SUCCESS;
   }
-  if (llvm::opt::Arg *Arg = ArgList.getLastArg(
-          OPT_x86_64LinkOptTable::v, OPT_x86_64LinkOptTable::version)) {
-    if (Arg->getOption().matches(OPT_x86_64LinkOptTable::version)) {
-      printVersionInfo();
-      return LINK_SUCCESS;
-    }
+  if (ArgList.hasArg(OPT_x86_64LinkOptTable::version)) {
+    printVersionInfo();
+    return LINK_SUCCESS;
   }
   // --about
   if (ArgList.hasArg(OPT_x86_64LinkOptTable::about)) {

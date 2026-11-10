@@ -38,7 +38,6 @@
 #include "eld/Script/OutputSectDesc.h"
 #include "eld/Script/OverlayDesc.h"
 #include "eld/Script/PhdrsCmd.h"
-#include "eld/Script/PluginCmd.h"
 #include "eld/Script/ScriptCommand.h"
 #include "eld/Script/ScriptSymbol.h"
 #include "eld/Script/SearchDirCmd.h"
@@ -92,70 +91,21 @@ void ScriptFile::dump(llvm::raw_ostream &Outs) const {
     (Elem)->dump(Outs);
 }
 
-bool ScriptFile::shouldEarlyActivate(const ScriptCommand *Cmd) {
-  switch (Cmd->getKind()) {
-  case ScriptCommand::ENTRY:
-  case ScriptCommand::EXTERN:
-  case ScriptCommand::OUTPUT:
-  case ScriptCommand::PHDRS:
-  case ScriptCommand::SEARCH_DIR:
-    return true;
-  case ScriptCommand::PLUGIN:
-    return llvm::cast<PluginCmd>(Cmd)->getPluginType() ==
-           plugin::Plugin::Type::LinkerPlugin;
-  default:
-    return false;
-  }
-}
-
-eld::Expected<void> ScriptFile::earlyActivate(Module &CurModule,
-                                              ScriptCommand *Cmd) {
-  if (shouldEarlyActivate(Cmd))
-    return Cmd->activateOnce(CurModule);
-  if (auto *SectionsCommand = llvm::dyn_cast<SectionsCmd>(Cmd)) {
-    for (ScriptCommand *Child : SectionsCommand->getSectionCommands()) {
-      if (Child->isEntry()) {
-        eld::Expected<void> E = Child->activateOnce(CurModule);
-        ELDEXP_RETURN_DIAGENTRY_IF_ERROR(E);
-      }
-    }
-  }
-  return eld::Expected<void>();
-}
-
 eld::Expected<void> ScriptFile::activate(Module &CurModule) {
-  return activate(CurModule, ScriptActivationKind::Full);
-}
-
-eld::Expected<void> ScriptFile::activate(Module &CurModule,
-                                         ScriptActivationKind ActivationKind) {
   for (auto &SC : *this) {
-    if (ActivationKind == ScriptActivationKind::Early) {
-      eld::Expected<void> E = earlyActivate(CurModule, SC);
-      ELDEXP_RETURN_DIAGENTRY_IF_ERROR(E);
-      continue;
-    }
+    eld::Expected<void> E = SC->activate(CurModule);
+    if (!E)
+      return E;
     // There can be multiple scripts included and the linker needs to be parse
     // each one of them.
     CurModule.getScript().addScriptCommand(SC);
-    eld::Expected<void> E = SC->activateOnce(CurModule);
-    if (!E)
-      return E;
   }
-  if (ActivationKind == ScriptActivationKind::Early)
-    return eld::Expected<void>();
   for (auto *O : OverlayDescs)
     CurModule.getScript().addOverlayDesc(O);
 
   // Resolve OVERLAY member names to OutputSectionEntry pointers so that layout
   // can discover overlay membership from the output-section entries.
   for (auto *O : OverlayDescs) {
-    // Overlay expressions are evaluated during layout; retain the script path
-    // for diagnostics produced at that point.
-    if (O->hasStart())
-      O->start()->setContext(getPath().str());
-    if (O->hasLMA())
-      O->lma()->setContext(getPath().str());
     for (const StrToken *NameTok : O->pendingMemberNames()) {
       if (!NameTok)
         continue;
@@ -175,13 +125,6 @@ eld::Expected<void> ScriptFile::activate(Module &CurModule,
     for (ScriptSymbol *Sym : *DynamicListSymbols)
       ELDEXP_RETURN_DIAGENTRY_IF_ERROR(Sym->activate());
   }
-
-  // A -T script may embed its own VERSION{} block. Record it now so
-  // parseVersionScript() can register its nodes later, once the target
-  // backend is guaranteed to be initialized, which is not yet the case here.
-  if (getVersionScript())
-    CurModule.addLinkerScriptVersionScript(getVersionScript());
-
   return eld::Expected<void>();
 }
 
@@ -353,9 +296,9 @@ void ScriptFile::addOutputArchCmd(const std::string &PArch) {
   LinkerScriptCommandQueue.push_back(Cmd);
 }
 
-Assignment *ScriptFile::addAssignment(const std::string &SymbolName,
-                                      Expression *ScriptExpression,
-                                      Assignment::Type AssignmentType) {
+void ScriptFile::addAssignment(const std::string &SymbolName,
+                               Expression *ScriptExpression,
+                               Assignment::Type AssignmentType) {
   Assignment *NewAssignment = nullptr;
   if (ScriptStateInSectionsCommmand) {
     assert(!LinkerScriptCommandQueue.empty());
@@ -363,26 +306,33 @@ Assignment *ScriptFile::addAssignment(const std::string &SymbolName,
     if (ScriptStateInsideOutputSection) {
       assert(!Sections->empty());
       NewAssignment =
-          make<Assignment>(Assignment::AfterInputSectDesc, AssignmentType,
+          make<Assignment>(Assignment::INPUT_SECTION, AssignmentType,
                            SymbolName, ScriptExpression);
       setCommandContext(NewAssignment);
       OutputSectionDescription->pushBack(NewAssignment);
     } else {
       NewAssignment =
-          make<Assignment>(Assignment::AfterOutputSection, AssignmentType,
+          make<Assignment>(Assignment::Level::SECTIONS_END, AssignmentType,
                            SymbolName, ScriptExpression);
       setCommandContext(NewAssignment);
       Sections->pushBack(NewAssignment);
     }
   } else {
-    Assignment::Level Lvl = Assignment::Level::Unknown;
+    // Assignments encountered when not inside SECTIONS are either BEFORE or
+    // AFTER SECTIONS. Mark as AFTER if we've already seen a SECTIONS block
+    // in this script file or any previously processed script.
+    // Global state is sufficient: it is set during parsing when any
+    // SECTIONS block is entered.
+    Assignment::Level Lvl =
+        ThisModule.getScript().linkerScriptHasSectionsCommand()
+            ? Assignment::AFTER_SECTIONS
+            : Assignment::BEFORE_SECTIONS;
     NewAssignment =
         make<Assignment>(Lvl, AssignmentType, SymbolName, ScriptExpression);
     setCommandContext(NewAssignment);
     LinkerScriptCommandQueue.push_back(NewAssignment);
   }
   Assignments.push_back(NewAssignment);
-  return NewAssignment;
 }
 
 bool ScriptFile::linkerScriptHasSectionsCommand() const {
@@ -392,7 +342,7 @@ bool ScriptFile::linkerScriptHasSectionsCommand() const {
 void ScriptFile::enterSectionsCmd() {
   LinkerScriptHasSectionsCommand = true;
   // Also mark global script state so other scripts parsed later
-  // can correctly set the level of assignments.
+  // can correctly mark AFTER_SECTIONS assignments.
   ThisModule.getScript().setHasSectionsCmd();
   ScriptStateInSectionsCommmand = true;
   auto *Cmd = make<SectionsCmd>();
@@ -457,6 +407,7 @@ void ScriptFile::leaveOutputSectDesc(const OutputSectDesc::Epilog &PEpilog) {
 
   // Add a default spec to catch rules that belong to the output section.
   InputSectDesc::Spec DefaultSpec;
+  DefaultSpec.initialize();
   StringList *StringList = createStringList();
   DefaultSpec.WildcardFilePattern =
       createAndRegisterWildcardPattern(createParserStr("*", 1));

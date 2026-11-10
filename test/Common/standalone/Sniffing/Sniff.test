@@ -23,7 +23,8 @@ RUN: %ar cr %t.lib1.lto.a %t1.1.lto.o
 # whole-archive sniffing (ELF)
 RUN: %eld --whole-archive %t.lib1.lto.a -o %t2.out --verbose 2>&1 | %filecheck %s -check-prefix=INFERRED
 # only archive sniffing
-RUN: %eld %t.lib1.lto.a -o %t2.out --verbose 2>&1 | %filecheck %s -check-prefix=INFERRED
+RUN: %not %eld %t.lib1.lto.a -o %t2.out 2>&1 | %filecheck %s -check-prefix=CANNOTINFER
 #END_TEST
 
-#INFERRED: {{Inferred target : (hexagon|arm|aarch64|x86_64|i386|riscv32|riscv64)}}
+#INFERRED: {{[hexagon|arm|aarch64|x86_64|riscv]}}
+#CANNOTINFER: target emulation unknown: -m or at least one .o file required

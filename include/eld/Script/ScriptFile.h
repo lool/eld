@@ -57,8 +57,6 @@ class OverlayDesc;
 
 class ScriptFile {
 public:
-  enum class ScriptActivationKind { Early, Full };
-
   enum Kind {
     LDScript,              // -T
     ScriptExpression,      // --defsym
@@ -111,8 +109,6 @@ public:
 
   void dump(llvm::raw_ostream &Outs) const;
   eld::Expected<void> activate(Module &CurModule);
-  eld::Expected<void> activate(Module &CurModule,
-                               ScriptActivationKind ActivationKind);
 
   /// ENTRY(symbol)
   ScriptCommand *addEntryPoint(const std::string &Symbol);
@@ -146,9 +142,8 @@ public:
   void addOutputArchCmd(const std::string &PArch);
 
   /// assignment
-  Assignment *
-  addAssignment(const std::string &Symbol, Expression *ScriptExpression,
-                Assignment::Type AssignmentType = Assignment::DEFAULT);
+  void addAssignment(const std::string &Symbol, Expression *ScriptExpression,
+                     Assignment::Type AssignmentType = Assignment::DEFAULT);
 
   bool linkerScriptHasSectionsCommand() const;
 
@@ -332,12 +327,6 @@ public:
 
 private:
   void setCommandContext(ScriptCommand *Cmd);
-
-  /// Returns true if the command should be activated during early activation.
-  static bool shouldEarlyActivate(const ScriptCommand *Cmd);
-
-  /// Early-activates the command if eligible.
-  eld::Expected<void> earlyActivate(Module &CurModule, ScriptCommand *Cmd);
 
   Kind ScriptFileKind;
   Module &ThisModule;

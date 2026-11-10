@@ -12,7 +12,6 @@
 //===----------------------------------------------------------------------===//
 #include "eld/Object/ObjectLinker.h"
 #include "eld/BranchIsland/BranchIslandFactory.h"
-#include "eld/Config/GeneralOptions.h"
 #include "eld/Config/LinkerConfig.h"
 #include "eld/Core/LinkerScript.h"
 #include "eld/Core/Module.h"
@@ -53,11 +52,9 @@
 #include "eld/Script/InputSectDesc.h"
 #include "eld/Script/OutputSectData.h"
 #include "eld/Script/OutputSectDesc.h"
-#include "eld/Script/Plugin.h"
 #include "eld/Script/ScriptFile.h"
 #include "eld/Script/ScriptReader.h"
 #include "eld/Script/ScriptSymbol.h"
-#include "eld/Script/StrToken.h"
 #include "eld/Script/VersionScript.h"
 #include "eld/Support/Memory.h"
 #include "eld/Support/MsgHandling.h"
@@ -65,10 +62,7 @@
 #include "eld/Support/StringRefUtils.h"
 #include "eld/Support/Utils.h"
 #include "eld/SymbolResolver/IRBuilder.h"
-#include "eld/SymbolResolver/LDSymbol.h"
-#include "eld/SymbolResolver/NamePool.h"
 #include "eld/SymbolResolver/ResolveInfo.h"
-#include "eld/SymbolResolver/SymbolResolutionInfo.h"
 #include "eld/Target/GNULDBackend.h"
 #include "eld/Target/LDFileFormat.h"
 #include "eld/Target/Relocator.h"
@@ -91,7 +85,6 @@
 #include "llvm/Support/raw_ostream.h"
 #include <chrono>
 #include <mutex>
-#include <optional>
 #include <sstream>
 #include <unordered_set>
 
@@ -180,8 +173,14 @@ bool ObjectLinker::initStdSections() {
 
   // initialize dynamic sections
   if (LinkerConfig::Object != ThisConfig.codeGenType()) {
-    getTargetBackend().initDynamicSections(*ThisModule->getInternalInput(
-        Module::InternalInputType::DynamicSectionHeaders));
+    getTargetBackend().initDynamicSections(
+        *getTargetBackend().getDynamicSectionHeadersInputFile());
+
+    // Note that patch section are only created in one internal input file
+    // (DynamicSectionHeadersInputFile).
+    if (ThisConfig.options().isPatchEnable())
+      getTargetBackend().initPatchSections(
+          *getTargetBackend().getDynamicSectionHeadersInputFile());
   }
 
   // Initialize symbol versioning sections only for dynamic artifacts when
@@ -198,88 +197,58 @@ bool ObjectLinker::initStdSections() {
   return true;
 }
 
-bool ObjectLinker::parseLinkerScript(InputFile *input) {
-  LinkerScriptFile *LSFile = llvm::dyn_cast<eld::LinkerScriptFile>(input);
-  assert(LSFile && "Expected linker script input");
+// Read Linker script Helper.
+bool ObjectLinker::readLinkerScript(InputFile *Input) {
 
-  if (LSFile->isParsed())
+  LinkerScriptFile *LSFile = llvm::dyn_cast<eld::LinkerScriptFile>(Input);
+
+  if (LSFile->isParsed()) {
     return true;
+  }
 
+  // Record the linker script in the Map file.
   LayoutInfo *layoutInfo = ThisModule->getLayoutInfo();
   if (layoutInfo)
     layoutInfo->recordLinkerScript(
-        input->getInput()->getFileName(), /*Found=*/true,
-        input->getInput()->wasRemapped()
-            ? llvm::StringRef(input->getInput()->getOriginalFileName())
+        Input->getInput()->getFileName(), /*Found=*/true,
+        Input->getInput()->wasRemapped()
+            ? llvm::StringRef(Input->getInput()->getOriginalFileName())
             : llvm::StringRef());
 
-  // Archive members don't have a real filesystem path (decoratedPath()
-  // returns "archive.a(member)"), so mix in their already-loaded contents
-  // directly instead of trying to stat/re-read them from disk.
-  auto *AMI = llvm::dyn_cast<ArchiveMemberInput>(input->getInput());
-  if (AMI && AMI->getSize())
-    ThisModule->getScript().addToHash(AMI->decoratedPath(),
-                                      AMI->getFileContents());
-  else
-    ThisModule->getScript().addToHash(input->getInput()->decoratedPath());
+  ThisModule->getScript().addToHash(Input->getInput()->decoratedPath());
 
-  ScriptFile *scriptFile =
+  ScriptFile *S =
       make<ScriptFile>(ScriptFile::LDScript, *ThisModule, *LSFile,
                        ThisModule->getIRBuilder()->getInputBuilder());
 
   LSFile->setParsed();
-  LSFile->setScriptFile(scriptFile);
+  LSFile->setScriptFile(S);
 
-  bool successfullyParsed =
-      getScriptReader()->readScript(ThisConfig, *scriptFile);
+  bool SuccessFullInParse = getScriptReader()->readScript(ThisConfig, *S);
   if (layoutInfo)
     layoutInfo->closeLinkerScript();
 
-  if (!successfullyParsed) {
+  // Error if the linker script has an issue parsing.
+  if (!SuccessFullInParse) {
     ThisConfig.raise(Diag::file_has_error)
-        << input->getInput()->getResolvedPath();
+        << Input->getInput()->getResolvedPath();
     return false;
   }
-
-  if (scriptFile->linkerScriptHasSectionsCommand())
+  // Update the caller with information if the linker script had sections et
+  // all.
+  if (S->linkerScriptHasSectionsCommand())
     ThisModule->getScript().setHasSectionsCmd();
-  return true;
-}
 
-bool ObjectLinker::readAndActivateLinkerScript(
-    InputFile *input, ScriptFile::ScriptActivationKind kind) {
-  LinkerScriptFile *linkerScriptFile = llvm::dyn_cast<LinkerScriptFile>(input);
-  assert(linkerScriptFile && "Expected linker script input");
-
-  if (kind == ScriptFile::ScriptActivationKind::Early) {
-    assert(!linkerScriptFile->isEarlyActivated() &&
-           "Linker script is already early activated");
-    if (linkerScriptFile->isEarlyActivated())
-      return true;
-  } else {
-    assert(!linkerScriptFile->isFullyActivated() &&
-           "Linker script is already fully activated");
-    if (linkerScriptFile->isFullyActivated())
-      return true;
-  }
-
-  if (!parseLinkerScript(input))
-    return false;
-
-  ScriptFile *S = linkerScriptFile->getScript();
-  eld::Expected<void> E = S->activate(*ThisModule, kind);
+  // Activate the Linker script.
+  eld::Expected<void> E = S->activate(*ThisModule);
   if (!E) {
     ThisConfig.raiseDiagEntry(std::move(E.error()));
     if (!ThisConfig.getDiagEngine()->diagnose())
       return false;
   }
 
-  if (kind == ScriptFile::ScriptActivationKind::Early)
-    linkerScriptFile->setEarlyActivated();
-  else
-    linkerScriptFile->setFullyActivated();
+  Input->setUsed(true);
 
-  input->setUsed(true);
   return true;
 }
 
@@ -325,8 +294,9 @@ bool ObjectLinker::readInputs(const std::vector<Node *> &InputVector) {
       // Read inputs that the script contains.
       if (!readInputs(
               llvm::dyn_cast<eld::LinkerScriptFile>(Input->getInputFile())
-                  ->getNodes()))
+                  ->getNodes())) {
         return false;
+      }
     }
   } // end of for
   return true;
@@ -351,6 +321,19 @@ bool ObjectLinker::normalize() {
     return false;
   }
 
+  // Create patch base input.
+  if (const auto &PatchBase = ThisConfig.options().getPatchBase()) {
+    Input *Input = make<eld::Input>(*PatchBase, ThisConfig.getDiagEngine());
+    // Resolve the path.
+    if (!Input->resolvePath(ThisConfig)) {
+      ThisModule->setFailure(true);
+      return false;
+    }
+    Input->getAttribute().setPatchBase();
+    if (!readAndProcessInput(Input, MPostLtoPhase))
+      return false;
+  }
+
   if (!isBackendInitialized()) {
     ThisConfig.raise(Diag::error_unknown_target_emulation);
     return false;
@@ -367,116 +350,76 @@ bool ObjectLinker::normalize() {
 // FIXME: We should maybe parse version script after reading LTO-generated
 // object files.
 bool ObjectLinker::parseVersionScript() {
-  if (ThisConfig.options().hasDefaultSymver() &&
-      (ThisConfig.isCodeDynamic() || ThisConfig.options().forceDynamic() ||
-       ThisConfig.isCodeIndep()))
-    createDefaultSymverNode();
-
-  if (ThisConfig.options().hasVersionScript()) {
-    LayoutInfo *layoutInfo = ThisModule->getLayoutInfo();
-    for (const auto &List : ThisConfig.options().getVersionScripts()) {
-      Input *VersionScriptInput =
-          eld::make<Input>(List, ThisConfig.getDiagEngine(), Input::Script);
-      if (!VersionScriptInput->resolvePath(ThisConfig))
-        return false;
-      // Create an Input file and set the input file to be of kind DynamicList
-      InputFile *VersionScriptInputFile =
-          InputFile::create(VersionScriptInput, InputFile::GNULinkerScriptKind,
-                            ThisConfig.getDiagEngine());
-      addInputFileToTar(VersionScriptInputFile,
-                        eld::MappingFile::VersionScript);
-      VersionScriptInput->setInputFile(VersionScriptInputFile);
-      // Record the dynamic list script in the Map file.
-      if (layoutInfo)
-        layoutInfo->recordVersionScript(List);
-      // Read the dynamic List file
-      ScriptFile VersionScriptReader(
-          ScriptFile::VersionScript, *ThisModule,
-          *(llvm::dyn_cast<eld::LinkerScriptFile>(VersionScriptInputFile)),
-          ThisModule->getIRBuilder()->getInputBuilder());
-      bool SuccessFullInParse =
-          getScriptReader()->readScript(ThisConfig, VersionScriptReader);
-      if (!SuccessFullInParse)
-        return false;
-      ThisModule->addVersionScript(VersionScriptReader.getVersionScript());
-      if (!registerVersionScriptNodes(VersionScriptReader.getVersionScript(),
-                                      VersionScriptInput->decoratedPath()))
-        return false;
-    }
-  }
-
-  // VersionScript objects parsed from a VERSION{} block embedded directly
-  // inside a -T linker script (recorded by readLinkerScript(), which runs
-  // before the target backend is guaranteed to exist). Process them here,
-  // where registerVersionScriptNodes() can safely touch the backend.
-  for (const VersionScript *VS : ThisModule->getLinkerScriptVersionScripts()) {
-    if (!registerVersionScriptNodes(
-            VS, VS->getInputFile()->getInput()->decoratedPath()))
+  if (!ThisConfig.options().hasVersionScript())
+    return true;
+  LayoutInfo *layoutInfo = ThisModule->getLayoutInfo();
+  for (const auto &List : ThisConfig.options().getVersionScripts()) {
+    Input *VersionScriptInput =
+        eld::make<Input>(List, ThisConfig.getDiagEngine(), Input::Script);
+    if (!VersionScriptInput->resolvePath(ThisConfig))
       return false;
-  }
-
-  return true;
-}
-
-void ObjectLinker::createDefaultSymverNode() {
+    // Create an Input file and set the input file to be of kind DynamicList
+    InputFile *VersionScriptInputFile =
+        InputFile::create(VersionScriptInput, InputFile::GNULinkerScriptKind,
+                          ThisConfig.getDiagEngine());
+    addInputFileToTar(VersionScriptInputFile, eld::MappingFile::VersionScript);
+    VersionScriptInput->setInputFile(VersionScriptInputFile);
+    // Record the dynamic list script in the Map file.
+    if (layoutInfo)
+      layoutInfo->recordVersionScript(List);
+    // Read the dynamic List file
+    ScriptFile VersionScriptReader(
+        ScriptFile::VersionScript, *ThisModule,
+        *(llvm::dyn_cast<eld::LinkerScriptFile>(VersionScriptInputFile)),
+        ThisModule->getIRBuilder()->getInputBuilder());
+    bool SuccessFullInParse =
+        getScriptReader()->readScript(ThisConfig, VersionScriptReader);
+    if (!SuccessFullInParse)
+      return false;
+    ThisModule->addVersionScript(VersionScriptReader.getVersionScript());
+    for (auto &VersionScriptNode :
+         VersionScriptReader.getVersionScript()->getNodes()) {
+      if (!VersionScriptNode->isAnonymous()) {
 #ifdef ELD_ENABLE_SYMBOL_VERSIONING
-  InputFile *Input =
-      ThisModule->getInternalInput(Module::InternalInputType::SymbolVersioning);
-  VersionScript *VS = eld::make<VersionScript>(Input);
-  VersionScriptNode *VSN = VS->createVersionScriptNode();
-  const GeneralOptions &Options = ThisConfig.options();
-  std::string VersionName = Options.soname();
-  if (VersionName.empty())
-    VersionName =
-        std::string(llvm::sys::path::filename(Options.outputFileName()));
-
-  VSN->setName(eld::make<StrToken>(VersionName));
-  VSN->switchToGlobal();
-  VSN->addSymbol(eld::make<ScriptSymbol>("*"));
-  ThisModule->addVersionScript(VS);
-  registerVersionScriptNodes(VS, Input->getInput()->decoratedPath());
+        getTargetBackend().setShouldEmitVersioningSections(true);
 #else
-  ThisConfig.raise(Diag::warn_unsupported_option) << "--default-symver";
+        ThisConfig.raise(Diag::unsupported_version_node)
+            << VersionScriptInput->decoratedPath();
+        continue;
 #endif
-}
-
-bool ObjectLinker::registerVersionScriptNodes(const VersionScript *VS,
-                                              llvm::StringRef DecoratedPath) {
-  for (auto &VersionScriptNode : VS->getNodes()) {
-    if (!VersionScriptNode->isAnonymous()) {
-#ifdef ELD_ENABLE_SYMBOL_VERSIONING
-      getTargetBackend().setShouldEmitVersioningSections(true);
-#else
-      ThisConfig.raise(Diag::unsupported_version_node) << DecoratedPath;
-      continue;
-#endif
-    }
-    if (VersionScriptNode->hasDependency()) {
-      ThisConfig.raise(Diag::unsupported_dependent_node)
-          << VersionScriptNode->getName() << DecoratedPath;
+      }
+      if (VersionScriptNode->hasDependency()) {
+        ThisConfig.raise(Diag::unsupported_dependent_node)
+            << VersionScriptNode->getName()
+            << VersionScriptInput->decoratedPath();
 #ifndef ELD_ENABLE_SYMBOL_VERSIONING
-      continue;
+        continue;
 #endif
+      }
+      // FIXME: Why did we reach here at all if the version script parsing
+      // failed? Shouldn't we have exited before reaching here?
+      if (VersionScriptNode->hasError()) {
+        ThisConfig.raise(Diag::error_parsing_version_script)
+            << VersionScriptInput->decoratedPath();
+        return false;
+      }
+      ThisModule->addVersionScriptNode(VersionScriptNode);
     }
-    // FIXME: Why did we reach here at all if the version script parsing
-    // failed? Shouldn't we have exited before reaching here?
-    if (VersionScriptNode->hasError()) {
-      ThisConfig.raise(Diag::error_parsing_version_script) << DecoratedPath;
-      return false;
-    }
-    ThisModule->addVersionScriptNode(VersionScriptNode);
   }
+  assignVersionNodesToSymbols();
   return true;
 }
 
 void ObjectLinker::assignVersionNodesToSymbols() {
-  eld::RegisterTimer T("Assign Version Nodes to Symbols", "Version Scripts",
-                       ThisModule->getConfig().options().printTimingStats());
   auto &NP = ThisModule->getNamePool();
   auto &VersionNodes = ThisModule->getVersionScriptNodes();
 
   if (VersionNodes.empty())
     return;
+
+#ifdef ELD_ENABLE_SYMBOL_VERSIONING
+  DemangledNamesMap demangledNames;
+#endif
 
   auto canAssignVersionNode = [](const ResolveInfo &R) {
     return (R.isDefine() || R.isCommon()) && !R.isDyn();
@@ -489,149 +432,97 @@ void ObjectLinker::assignVersionNodesToSymbols() {
     return (node->getName() + (VS->isGlobal() ? "(global)" : "(local)")).str();
   };
 
+  // Try assigning version node VS to the symbol R. It only assigns a
+  // version node to the symbol if the symbol does not already have an
+  // assigned version node. It emits version node reassign warning if
+  // warnOnReassing is true.
+  auto tryAssign = [&](ResolveInfo *R, VersionSymbol *VS, bool warnOnReassign) {
+    VersionSymbol *existing = getTargetBackend().getSymbolScope(R);
+    InputFile *verSymInputFile =
+        VS->getBlock()->getNode()->getVersionScript().getInputFile();
+    if (existing != nullptr) {
+      if (warnOnReassign && ThisConfig.showVersionScriptWarnings()) {
+        ThisConfig.raise(Diag::warn_version_script_reassign)
+            << verSymInputFile->getInput()->decoratedPath() << R->name()
+            << getVersionDesc(existing) << getVersionDesc(VS);
+      }
+      return false;
+    }
+
+    getTargetBackend().addSymbolScope(R, VS);
+
+#ifdef ELD_ENABLE_SYMBOL_VERSIONING
+    if (ThisConfig.getPrinter()->traceSymbolVersioning()) {
+      ThisConfig.raise(Diag::trace_version_script_matched_scope)
+          << R->name() << getVersionDesc(VS);
+    }
+#endif
+    return true;
+  };
+
+  using PatternFilter = std::function<bool(const WildcardPattern &)>;
+
   std::vector<ResolveInfo *> VSApplicableSymbols;
   for (auto &G : NP.getGlobals()) {
     ResolveInfo *R = G.getValue();
     if (canAssignVersionNode(*R))
       VSApplicableSymbols.push_back(R);
   }
-  if (VSApplicableSymbols.empty())
-    return;
 
-  // Precompute flat pattern lists in precedence order. Each list is walked
-  // per-symbol during assignment, so each thread reads a shared read-only
-  // view and mutates only its own slot in Results below.
-  //
-  //   Phase 1 (exact patterns, first-wins across nodes; warns on any later
-  //     exact match): forward node order, global-then-local within a node.
-  //   Phase 2 (non-star wildcards, last-wins): reverse node order,
-  //     local-then-global within a node.
-  //   Phase 3 (match-all `*`, last-wins): same ordering as Phase 2.
-  std::vector<VersionSymbol *> ExactPatterns;
-  std::vector<VersionSymbol *> WildcardPatterns;
-  std::vector<VersionSymbol *> MatchAllPatterns;
-
-  auto isExactP = [](const VersionSymbol *vs) {
-    return !vs->getSymbolPattern()->hasGlob();
-  };
-  auto isNonStarWildcardP = [](const VersionSymbol *vs) {
-    const auto *p = vs->getSymbolPattern();
-    return p->hasGlob() && !p->isMatchAll();
-  };
-  auto isMatchAllP = [](const VersionSymbol *vs) {
-    return vs->getSymbolPattern()->isMatchAll();
-  };
-
-  auto pushFiltered = [](VersionScriptBlock *block, auto filter,
-                         std::vector<VersionSymbol *> &out) {
+  auto processBlock = [&](VersionScriptBlock *block, PatternFilter filter,
+                          bool warnOnReassign) {
     if (!block)
       return;
-    for (auto *vs : block->getSymbols())
-      if (filter(vs))
-        out.push_back(vs);
-  };
 
-  for (const auto *N : VersionNodes) {
-    pushFiltered(N->getGlobalBlock(), isExactP, ExactPatterns);
-    pushFiltered(N->getLocalBlock(), isExactP, ExactPatterns);
-  }
-  for (auto It = VersionNodes.rbegin(); It != VersionNodes.rend(); ++It) {
-    pushFiltered((*It)->getLocalBlock(), isNonStarWildcardP, WildcardPatterns);
-    pushFiltered((*It)->getGlobalBlock(), isNonStarWildcardP, WildcardPatterns);
-  }
-  for (auto It = VersionNodes.rbegin(); It != VersionNodes.rend(); ++It) {
-    pushFiltered((*It)->getLocalBlock(), isMatchAllP, MatchAllPatterns);
-    pushFiltered((*It)->getGlobalBlock(), isMatchAllP, MatchAllPatterns);
-  }
-
-  // Per-symbol decision. Reads only shared read-only state (NamePool,
-  // pattern lists, config flags); writes only to a caller-provided slot.
-  // Emits diagnostics via ThisConfig.raise which is thread-safe.
-  auto assignOneSymbol = [&](ResolveInfo *R) -> VersionSymbol * {
-#ifdef ELD_ENABLE_SYMBOL_VERSIONING
-    std::optional<std::string> demangledName;
-#endif
-    auto matchesR = [&](VersionSymbol *vs) {
-#ifdef ELD_ENABLE_SYMBOL_VERSIONING
-      if (vs->isExternCpp() && !demangledName)
-        demangledName = eld::string::getDemangledName(R->getNonVersionedName());
-      return vs->matched(*R, NP,
-                         demangledName ? llvm::StringRef(*demangledName)
-                                       : llvm::StringRef());
-#else
-      return vs->getSymbolPattern()->matches(*R);
-#endif
-    };
-
-    auto trace = [&](VersionSymbol *scope) -> VersionSymbol * {
-#ifdef ELD_ENABLE_SYMBOL_VERSIONING
-      if (scope && ThisConfig.getPrinter()->traceSymbolVersioning())
-        ThisConfig.raise(Diag::trace_version_script_matched_scope)
-            << R->getDecoratedName(/*DoDemangle=*/false)
-            << getVersionDesc(scope);
-#endif
-      return scope;
-    };
-
-    // Phase 1: exact patterns, first-wins. Keep scanning after the first
-    // match so that any later exact match in a subsequent node emits the
-    // reassignment warning.
-    VersionSymbol *scope = nullptr;
-    for (VersionSymbol *vs : ExactPatterns) {
-      if (!matchesR(vs))
+    for (auto *sym : block->getSymbols()) {
+      auto *pattern = sym->getSymbolPattern();
+      if (!filter(*pattern))
         continue;
-      if (!scope) {
-        scope = vs;
-      } else if (ThisConfig.showVersionScriptWarnings()) {
-        InputFile *verSymInputFile =
-            vs->getBlock()->getNode()->getVersionScript().getInputFile();
-        ThisConfig.raise(Diag::warn_version_script_reassign)
-            << verSymInputFile->getInput()->decoratedPath() << R->name()
-            << getVersionDesc(scope) << getVersionDesc(vs);
+
+      for (auto *R : VSApplicableSymbols) {
+        if (!warnOnReassign && getTargetBackend().getSymbolScope(R) != nullptr)
+          continue;
+
+#ifdef ELD_ENABLE_SYMBOL_VERSIONING
+        if (sym->matched(*R, NP, demangledNames))
+#else
+        if (pattern->matched(*R))
+#endif
+        {
+          tryAssign(R, sym, warnOnReassign);
+        }
       }
     }
-    if (scope)
-      return trace(scope);
-
-    // Phase 2: non-star wildcards, last-wins.
-    for (VersionSymbol *vs : WildcardPatterns)
-      if (matchesR(vs))
-        return trace(vs);
-
-    // Phase 3: match-all, last-wins.
-    for (VersionSymbol *vs : MatchAllPatterns)
-      if (matchesR(vs))
-        return trace(vs);
-
-    return nullptr;
   };
 
-  std::vector<VersionSymbol *> Results(VSApplicableSymbols.size(), nullptr);
+  auto processNodeFirstWins = [&](const VersionScriptNode *node,
+                                  PatternFilter filter, bool warnOnReassign) {
+    processBlock(node->getGlobalBlock(), filter, warnOnReassign);
+    processBlock(node->getLocalBlock(), filter, warnOnReassign);
+  };
 
-  bool useThreads = ThisConfig.options().numThreads() > 1 &&
-                    ThisConfig.isAssignVersionScriptNodesMultiThreaded();
-  if (!useThreads) {
-    if (ThisModule->getPrinter()->traceThreads())
-      ThisConfig.raise(Diag::threads_disabled) << "AssignVersionScriptNodes";
-    for (size_t i = 0; i < VSApplicableSymbols.size(); ++i)
-      Results[i] = assignOneSymbol(VSApplicableSymbols[i]);
-  } else {
-    if (ThisModule->getPrinter()->traceThreads())
-      ThisConfig.raise(Diag::threads_enabled)
-          << "AssignVersionScriptNodes" << ThisConfig.options().numThreads();
-    llvm::parallelFor(0, VSApplicableSymbols.size(), [&](size_t i) {
-      Results[i] = assignOneSymbol(VSApplicableSymbols[i]);
-    });
+  auto processNodeLastWins = [&](const VersionScriptNode *node,
+                                 PatternFilter filter, bool warnOnReassign) {
+    processBlock(node->getLocalBlock(), filter, warnOnReassign);
+    processBlock(node->getGlobalBlock(), filter, warnOnReassign);
+  };
+
+  auto isExact = [](const WildcardPattern &P) { return !P.hasGlob(); };
+  auto isNonStarWildcard = [](const WildcardPattern &P) {
+    return P.hasGlob() && !P.isMatchAll();
+  };
+  auto isMatchAll = [](const WildcardPattern &P) { return P.isMatchAll(); };
+
+  for (const auto *N : VersionNodes) {
+    processNodeFirstWins(N, isExact, true);
   }
 
-  // Serial merge: writes to SymbolScopes are single-threaded. Preserves the
-  // hash-map's non-concurrent-insert invariant and keeps the diff minimal.
-  for (size_t i = 0; i < VSApplicableSymbols.size(); ++i) {
-    if (Results[i]) {
-      Results[i]->getSymbolPattern()->addResolveInfoToContainer(
-          VSApplicableSymbols[i]);
-      getTargetBackend().addSymbolScope(VSApplicableSymbols[i], Results[i]);
-    }
+  for (auto It = VersionNodes.rbegin(); It != VersionNodes.rend(); ++It) {
+    processNodeLastWins(*It, isNonStarWildcard, false);
+  }
+
+  for (auto It = VersionNodes.rbegin(); It != VersionNodes.rend(); ++It) {
+    processNodeLastWins(*It, isMatchAll, false);
   }
 }
 
@@ -762,6 +653,16 @@ bool ObjectLinker::readRelocations() {
   std::vector<InputFile *> Inputs;
   getInputs(Inputs);
   for (auto *Ai : Inputs) {
+    if (Ai->getInput()->getAttribute().isPatchBase()) {
+      if (auto *ELFFile = llvm::dyn_cast<ELFFileBase>(Ai)) {
+        eld::Expected<bool> Exp =
+            getELFExecObjParser()->parsePatchBase(*ELFFile);
+        if (!Exp.has_value())
+          ThisConfig.raiseDiagEntry(std::move(Exp.error()));
+        if (!Exp.has_value() || !Exp.value())
+          return false;
+      }
+    }
     if (!Ai->isObjectFile())
       continue;
     // Dont read relocations from inputs that are specified
@@ -882,6 +783,8 @@ void ObjectLinker::fixMergeStringRelocations() const {
 }
 
 void ObjectLinker::doMergeStrings() {
+  if (ThisConfig.isLinkPartial())
+    return;
   mergeIdenticalStrings();
   fixMergeStringRelocations();
 }
@@ -1124,8 +1027,7 @@ bool ObjectLinker::createOutputSection(ObjectBuilder &Builder,
       ThisConfig.raise(Diag::error_non_power_of_2_value_to_align_output_section)
           << Output->prolog().align().getContext() << utility::toHex(OutAlign)
           << OutSect->name();
-      if (!ThisConfig.getDiagEngine()->diagnose())
-        return false;
+      return false;
     }
     if (OutSect->getAddrAlign() < OutAlign)
       OutSect->setAddrAlign(OutAlign);
@@ -1174,8 +1076,6 @@ bool ObjectLinker::createOutputSection(ObjectBuilder &Builder,
 
   // Assign offsets.
   assignOffset(Output);
-  if (!ThisConfig.getDiagEngine()->diagnose())
-    return false;
 
   if (OutSect->size() || OutSect->isWanted()) {
     std::lock_guard<std::mutex> Guard(Mutex);
@@ -1647,7 +1547,8 @@ bool ObjectLinker::addUndefSymbols() {
           I, (*UndefSym)->name(), false, eld::ResolveInfo::NoType,
           eld::ResolveInfo::Undefined, eld::ResolveInfo::Global, 0, 0,
           eld::ResolveInfo::Default, nullptr, Result,
-          false /* isPostLTOPhase */, false, 0, ThisModule->getPrinter());
+          false /* isPostLTOPhase */, false, 0, false /* isPatchable */,
+          ThisModule->getPrinter());
       // create a output LDSymbol. All external symbols are entry symbols.
       OutputSym = make<LDSymbol>(Result.Info, false);
       Result.Info->setOutSymbol(OutputSym);
@@ -1665,7 +1566,7 @@ bool ObjectLinker::addUndefSymbols() {
         I, S->name(), false, eld::ResolveInfo::NoType,
         eld::ResolveInfo::Undefined, eld::ResolveInfo::Global, 0, 0,
         eld::ResolveInfo::Default, NULL, Result, false /* isPostLTOPhase */,
-        false, 0, ThisModule->getPrinter());
+        false, 0, false /* isPatchable */, ThisModule->getPrinter());
     // create a output LDSymbol. All external symbols are entry symbols.
     OutputSym = make<LDSymbol>(Result.Info, false);
     Result.Info->setOutSymbol(OutputSym);
@@ -1745,9 +1646,6 @@ bool ObjectLinker::addSymbolToOutput(const ResolveInfo &PInfo) const {
 
 #ifdef ELD_ENABLE_SYMBOL_VERSIONING
   if (PInfo.isDyn() && PInfo.outSymbol() && PInfo.outSymbol()->shouldIgnore())
-    return false;
-  // Filter out non-canonical halves of a versioned alias pairs.
-  if (getTargetBackend().isNonCanonicalVersionedSym(&PInfo))
     return false;
 #endif
   // Let the backend choose to add the symbol to the output.
@@ -1930,6 +1828,12 @@ bool ObjectLinker::addScriptSymbols() {
       Type = static_cast<ResolveInfo::Type>(OldInfo->type());
       Vis = OldInfo->visibility();
       Size = OldInfo->size();
+
+      if (OldInfo->outSymbol() && OldInfo->outSymbol()->hasFragRefSection()) {
+        if (OldInfo->isPatchable())
+          ThisConfig.raise(Diag::error_patchable_script)
+              << OldInfo->outSymbol()->name();
+      }
     }
     PluginManager &PM = ThisModule->getPluginManager();
     SymbolInfo SymInfo(ScriptInput, Size, ResolveInfo::Absolute, Type, Vis,
@@ -2252,18 +2156,53 @@ bool ObjectLinker::scanRelocations(bool IsPartialLink) {
 
   getTargetBackend().provideSymbols();
 
-  // Slots are allocated as relocations are scanned in input order.
   std::vector<std::unique_ptr<Relocator::CopyRelocs>> AllCopyRelocs;
-  for (auto &Input : ThisModule->getObjectList()) {
-    auto CopyRelocs = std::make_unique<Relocator::CopyRelocs>();
-    scanRelocationsHelper(Input, IsPartialLink, PluginVect, *CopyRelocs);
-    AllCopyRelocs.push_back(std::move(CopyRelocs));
+  if (ThisConfig.options().numThreads() <= 1 ||
+      !ThisConfig.isScanRelocationsMultiThreaded()) {
+    if (ThisModule->getPrinter()->traceThreads())
+      ThisConfig.raise(Diag::threads_disabled) << "ScanRelocations";
+    for (auto &Input : ThisModule->getObjectList()) {
+      auto CopyRelocs = std::make_unique<Relocator::CopyRelocs>();
+      scanRelocationsHelper(Input, IsPartialLink, PluginVect, *CopyRelocs);
+      AllCopyRelocs.push_back(std::move(CopyRelocs));
+    }
+  } else {
+    if (ThisModule->getPrinter()->traceThreads())
+      ThisConfig.raise(Diag::threads_enabled)
+          << "ScanRelocations" << ThisConfig.options().numThreads();
+    llvm::ThreadPoolInterface *Pool = ThisModule->getThreadPool();
+    for (auto &Input : ThisModule->getObjectList()) {
+      auto CopyRelocs = std::make_unique<Relocator::CopyRelocs>();
+      auto &CopyRelocsRef = *CopyRelocs; // must dereference in the main thread
+      Pool->async([&] {
+        scanRelocationsHelper(Input, IsPartialLink, PluginVect, CopyRelocsRef);
+      });
+      AllCopyRelocs.push_back(std::move(CopyRelocs));
+    }
+    Pool->wait();
   }
   // assume there is only one copy relocation type per target
   Relocation::Type CopyRelocType = getTargetBackend().getCopyRelType();
   for (const auto &RelocVec : AllCopyRelocs)
     for (auto &Reloc : *RelocVec)
       createCopyRelocation(*Reloc, CopyRelocType);
+
+  // Merge per-file relocations
+  if (!IsPartialLink) {
+    ELFObjectFile *RelocInput =
+        getTargetBackend().getDynamicSectionHeadersInputFile();
+    auto MergeRelocs = [](ELFSection &To, ELFSection &From) {
+      To.appendRelocations(From.getRelocations());
+    };
+    for (auto &Input : ThisModule->getObjectList())
+      if (ELFObjectFile *Obj = llvm::dyn_cast<ELFObjectFile>(Input))
+        if (Obj != RelocInput) {
+          if (const auto &S = Obj->getRelaDyn())
+            MergeRelocs(*RelocInput->getRelaDyn(), *S);
+          if (const auto &S = Obj->getRelaPLT())
+            MergeRelocs(*RelocInput->getRelaPLT(), *S);
+        }
+  }
 
   // If there is a undefined symbol, fail the link. No point fixing the
   // relocations. This is overridden by --noinhibit-exec.
@@ -3691,14 +3630,7 @@ void ObjectLinker::addInputFileToTar(InputFile *Ipt, MappingFile::Kind K) {
   if (Ipt->getInput()->isArchiveMember())
     return;
   Input *I = Ipt->getInput();
-  std::string MappedPath = I->getName();
-  // The leading ':' is the -l: namespec spelling, not part of the library
-  // name. Do not preserve it in mapping.ini or it will become part of the
-  // DT_NEEDED name when the reproduce response is replayed.
-  if (I->getInputType() == Input::Namespec && !MappedPath.empty() &&
-      MappedPath.front() == ':')
-    MappedPath.erase(0, 1);
-  Ipt->setMappedPath(std::move(MappedPath));
+  Ipt->setMappedPath(I->getName());
   Ipt->setMappingFileKind(K);
   OutputTar->addInputFile(Ipt, /*isLTO*/ false);
 }
@@ -3729,6 +3661,14 @@ bool ObjectLinker::readAndProcessInput(Input *Input, bool IsPostLto) {
     }
     return true;
   }
+  if (Input->getAttribute().isPatchBase() &&
+      CurInput->getKind() != InputFile::ELFExecutableFileKind) {
+    ThisConfig.raise(Diag::err_patch_base_not_executable)
+        << Input->getResolvedPath();
+    ThisModule->setFailure(true);
+    return false;
+  }
+
   if (CurInput->isBinaryFile()) {
     eld::RegisterTimer T("Read ELF Executable Files", "Read all Input files",
                          ThisConfig.options().printTimingStats());
@@ -3743,16 +3683,11 @@ bool ObjectLinker::readAndProcessInput(Input *Input, bool IsPostLto) {
     ThisModule->getObjectList().push_back(CurInput);
     addInputFileToTar(CurInput, eld::MappingFile::Kind::ObjectFile);
   } else if (CurInput->getKind() == InputFile::ELFExecutableFileKind) {
-    if (!CurInput->getInput()->getAttribute().isJustSymbols()) {
-      ThisConfig.raise(Diag::error_executable_requires_just_symbols)
-          << Input->getResolvedPath();
-      ThisModule->setFailure(true);
-      return false;
-    }
     eld::RegisterTimer T("Read ELF Executable Files", "Read all Input files",
                          ThisConfig.options().printTimingStats());
     if (layoutInfo)
       layoutInfo->recordInputKind(CurInput->getKind());
+    bool ELFOverriddenWithBC = false;
     if (!isBackendInitialized()) {
       // Infer machine for selecting backend
       eld::Expected<uint16_t> Machine =
@@ -3766,13 +3701,17 @@ bool ObjectLinker::readAndProcessInput(Input *Input, bool IsPostLto) {
         return false;
     }
     eld::Expected<bool> ExpParseFile =
-        getELFExecObjParser()->parseFile(*CurInput);
+        getELFExecObjParser()->parseFile(*CurInput, ELFOverriddenWithBC);
     if (!ExpParseFile)
       ThisConfig.raiseDiagEntry(std::move(ExpParseFile.error()));
     if (!ExpParseFile.has_value() || !ExpParseFile.value()) {
       ThisModule->setFailure(true);
       return false;
     }
+    if (!IsPostLto && overrideELFObjectWithBitCode(CurInput)) {
+      return readAndProcessInput(Input, IsPostLto);
+    }
+    ThisModule->getObjectList().push_back(CurInput);
     addInputFileToTar(CurInput, eld::MappingFile::Kind::ObjectFile);
   } else if (CurInput->getKind() == InputFile::ELFObjFileKind) {
     eld::RegisterTimer T("Read ELF Object Files", "Read all Input files",
@@ -3952,8 +3891,7 @@ bool ObjectLinker::readAndProcessInput(Input *Input, bool IsPostLto) {
       layoutInfo->recordInputKind(CurInput->getKind());
     addInputFileToTar(CurInput, eld::MappingFile::LinkerScript);
     CurInput->setToSkip();
-    if (!readAndActivateLinkerScript(CurInput,
-                                     ScriptFile::ScriptActivationKind::Full)) {
+    if (!readLinkerScript(CurInput)) {
       ThisModule->setFailure(true);
       return false;
     }

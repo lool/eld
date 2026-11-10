@@ -20,8 +20,26 @@ using namespace llvm;
 using namespace llvm::opt;
 using namespace eld;
 
-#define OPTTABLE_CODE
+#define OPTTABLE_STR_TABLE_CODE
 #include "eld/Driver/TemplateLinkerOptions.inc"
+#undef OPTTABLE_STR_TABLE_CODE
+
+#define OPTTABLE_PREFIXES_TABLE_CODE
+#include "eld/Driver/TemplateLinkerOptions.inc"
+#undef OPTTABLE_PREFIXES_TABLE_CODE
+
+static constexpr llvm::opt::OptTable::Info infoTable[] = {
+#define OPTION(PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, ID, KIND, GROUP, ALIAS,  \
+               ALIASARGS, FLAGS, VISIBILITY, PARAM, HELPTEXT,                  \
+               HELPTEXTSFORVARIANTS, METAVAR, VALUES, SUBCOMMANDIDS_OFFSET)    \
+  LLVM_CONSTRUCT_OPT_INFO(                                                     \
+      PREFIXES_OFFSET, PREFIXED_NAME_OFFSET, TemplateLinkOptTable::ID, KIND,   \
+      TemplateLinkOptTable::GROUP, TemplateLinkOptTable::ALIAS, ALIASARGS,     \
+      FLAGS, VISIBILITY, PARAM, HELPTEXT, HELPTEXTSFORVARIANTS, METAVAR,       \
+      VALUES, SUBCOMMANDIDS_OFFSET),
+#include "eld/Driver/TemplateLinkerOptions.inc"
+#undef OPTION
+};
 
 static Triple ParseEmulation(std::string pEmulation, Triple &triple,
                              DiagnosticEngine *DiagEngine) {
@@ -36,7 +54,7 @@ static Triple ParseEmulation(std::string pEmulation, Triple &triple,
 }
 
 OPT_TemplateLinkOptTable::OPT_TemplateLinkOptTable()
-    : OptTable(optionTables()) {}
+    : GenericOptTable(OptionStrTable, OptionPrefixesTable, infoTable) {}
 
 TemplateLinkDriver *TemplateLinkDriver::Create(eld::LinkerConfig &C,
                                                std::string InferredArch) {
@@ -81,12 +99,9 @@ TemplateLinkDriver::parseOptions(ArrayRef<const char *> Args,
                      /*ShowAllAliases=*/true);
     return LINK_SUCCESS;
   }
-  if (llvm::opt::Arg *Arg = ArgList.getLastArg(
-          OPT_TemplateLinkOptTable::v, OPT_TemplateLinkOptTable::version)) {
-    if (Arg->getOption().matches(OPT_TemplateLinkOptTable::version)) {
-      printVersionInfo();
-      return LINK_SUCCESS;
-    }
+  if (ArgList.hasArg(OPT_TemplateLinkOptTable::version)) {
+    printVersionInfo();
+    return LINK_SUCCESS;
   }
   // --about
   if (ArgList.hasArg(OPT_TemplateLinkOptTable::about)) {

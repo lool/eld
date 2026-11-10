@@ -43,9 +43,7 @@ SectionMap::SectionMap(LinkerScript &L, const LinkerConfig &Config,
     : MLinkerScript(L), ThisConfig(Config),
       IsSectionTracingRequested(Config.options().isSectionTracingRequested()),
       MLayoutInfo(LayoutInfo) {
-  auto SentinelResult = insert("", "");
-  SentinelResult.first.second->setRuleHash(
-      llvm::hash_combine(std::string(""), std::string(""), uint64_t(0)));
+  insert("", "");
   MPrinter = Config.getPrinter();
 }
 SectionMap::~SectionMap() {
@@ -438,7 +436,7 @@ bool SectionMap::matchedSections(
   bool Match = matched(Pattern, CurInputSection, InputSectionHash);
   if (Match) {
     if (!EF.empty()) {
-      for (auto *Elem : EF.patterns()) {
+      for (const auto &Elem : EF) {
         const WildcardPattern *ArchivePattern = Elem->archive();
         bool ArchiveMatchWithFileName = false;
         if (ArchivePattern) {

@@ -45,8 +45,6 @@ public:
 
   void printVersionScripts(bool UseColor = false);
 
-  void printLinkerScriptHash(eld::Module &Module, bool UseColor = false);
-
   void printExternList(Module &CurModule, bool UseColor);
 
   void printCommons(eld::Module &CurModule, bool UseColor = false);
@@ -171,6 +169,8 @@ public:
 
   void printFragments(Module &Module, ELFSection &OutSect, RuleContainer &R,
                       bool UseColor);
+
+  void printSymbolResolution(Module &Module);
 
   void printOffsetHelper(bool HasOffset, std::function<void()> F) const;
 

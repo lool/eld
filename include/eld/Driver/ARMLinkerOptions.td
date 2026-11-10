@@ -24,14 +24,14 @@ def use_mov_veneer
       HelpText<
           "Use movt/movw to load address in veneers with absolute relocation">,
       Group<grp_arm_linker>;
-def pic_veneer
-    : Flag<["--"], "pic-veneer">,
-      HelpText<
-          "Force PIC/PC-relative branch veneers even in a non-PIC/non-PIE "
-          "link (ARM and AArch64)">,
-      Group<grp_arm_linker>;
 def grp_arm_linker_only : OptionGroup<"opts">,
                           HelpText<"ARM Linker Option ONLY">;
+def fix_cortex_a8 : Flag<["--"], "fix-cortex-a8">,
+                    HelpText<"Fix the Cortex A8 bug">,
+                    Group<grp_arm_linker_only>;
+def no_fix_cortex_a8 : Flag<["--"], "no-fix-cortex-a8">,
+                       HelpText<"Dont Fix the Cortex A8 bug">,
+                       Group<grp_arm_linker_only>;
 def fix_cortex_a53_843419 : Flag<["-", "--"], "fix-cortex-a53-843419">,
                             HelpText<"Fix the cortex a53 errata 843419">,
                             Group<grp_arm_linker_only>;
@@ -66,9 +66,3 @@ def gpsize_alias : JoinedOrSeparate<["-"], "G">,
                    MetaVarName<"<maxsize>">,
                    Group<grp_compatorignoredopts>,
                    Alias<gpsize>;
-def fix_cortex_a8 : Flag<["--"], "fix-cortex-a8">,
-                    HelpText<"Fix the Cortex A8 bug">,
-                    Group<grp_compatorignoredopts>;
-def no_fix_cortex_a8 : Flag<["--"], "no-fix-cortex-a8">,
-                       HelpText<"Dont Fix the Cortex A8 bug">,
-                       Group<grp_compatorignoredopts>;
