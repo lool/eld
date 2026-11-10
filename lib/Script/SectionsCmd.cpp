@@ -11,8 +11,6 @@
 //
 //===----------------------------------------------------------------------===//
 #include "eld/Script/SectionsCmd.h"
-#include "eld/Core/LinkerScript.h"
-#include "eld/Core/Module.h"
 #include "eld/Script/Assignment.h"
 #include "eld/Support/MsgHandling.h"
 #include "llvm/Support/Casting.h"
@@ -70,28 +68,27 @@ void SectionsCmd::pushBack(ScriptCommand *PCommand) {
 }
 
 eld::Expected<void> SectionsCmd::activate(Module &CurModule) {
-  CurModule.getScript().setSeenSectionsForAssignmentLevels();
   // Assignment between output sections
   SectionCommands Assignments;
 
   for (const_iterator It = begin(), Ie = end(); It != Ie; ++It) {
     switch ((*It)->getKind()) {
     case ScriptCommand::ENTRY:
-      ELDEXP_RETURN_DIAGENTRY_IF_ERROR((*It)->activateOnce(CurModule));
+      (*It)->activate(CurModule);
       break;
     case ScriptCommand::ASSIGNMENT:
       Assignments.push_back(*It);
       break;
     case ScriptCommand::ASSERT:
-      ELDEXP_RETURN_DIAGENTRY_IF_ERROR((*It)->activateOnce(CurModule));
+      (*It)->activate(CurModule);
       break;
     case ScriptCommand::OUTPUT_SECT_DESC: {
       if (!Assignments.empty()) {
         for (auto *Assign : Assignments)
-          ELDEXP_RETURN_DIAGENTRY_IF_ERROR(Assign->activateOnce(CurModule));
+          Assign->activate(CurModule);
         Assignments.clear();
       }
-      eld::Expected<void> E = (*It)->activateOnce(CurModule);
+      eld::Expected<void> E = (*It)->activate(CurModule);
       ELDEXP_RETURN_DIAGENTRY_IF_ERROR(E);
       break;
     }
@@ -104,9 +101,12 @@ eld::Expected<void> SectionsCmd::activate(Module &CurModule) {
       break;
     }
   }
+  // The assignment may be the last set too.
   if (!Assignments.empty()) {
-    for (auto *Assign : Assignments) {
-      eld::Expected<void> E = Assign->activateOnce(CurModule);
+    iterator Assign, AssignEnd = Assignments.end();
+    for (Assign = Assignments.begin(); Assign != AssignEnd; ++Assign) {
+      llvm::cast<Assignment>(*Assign)->setLevel(Assignment::SECTIONS_END);
+      eld::Expected<void> E = (*Assign)->activate(CurModule);
       ELDEXP_RETURN_DIAGENTRY_IF_ERROR(E);
     }
     Assignments.clear();

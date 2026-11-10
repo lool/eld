@@ -30,8 +30,6 @@ public:
 
   Plugin *getPlugin() const { return plugin; }
 
-  plugin::Plugin::Type getPluginType() const { return T; }
-
   static bool classof(const ScriptCommand *LinkerScriptCommand) {
     return LinkerScriptCommand->getKind() == ScriptCommand::PLUGIN;
   }
@@ -45,7 +43,7 @@ public:
   void setHasOutputSection() { PluginHasOutputSection = true; }
 
 private:
-  std::string getPluginDirectiveName() const;
+  std::string getPluginType() const;
 
 private:
   plugin::Plugin::Type T;

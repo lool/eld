@@ -97,7 +97,9 @@ void TemplateRelocator::scanRelocation(Relocation &pReloc,
     }
   }
 
-  ELFSection *section = pSection.getLink();
+  ELFSection *section = pSection.getLink()
+                            ? pSection.getLink()
+                            : pReloc.targetRef()->frag()->getOwningSection();
 
   if (!section->isAlloc())
     return;

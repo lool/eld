@@ -81,22 +81,11 @@ bool GNULDBackend::createScriptProgramHdrs() {
     {
       eld::RegisterTimer T("Evaluate Script Assignments", "Establish Layout",
                            m_Module.getConfig().options().printTimingStats());
-      evaluateBeforeSectionsAssignments(/*evaluateAsserts=*/false);
+      evaluateScriptAssignments(/*evaluateAsserts=*/false);
     }
   };
 
   reset_state();
-
-  // OVERLAY member placement (see CreateProgramHeaders.hpp) is not
-  // implemented in this PHDRS-driven layout path. Rather than silently
-  // laying out overlay members incorrectly, diagnose it as unsupported.
-  for (out = outBegin; out != outEnd; ++out) {
-    if ((*out)->getOverlayDesc()) {
-      config().raise(Diag::error_overlay_not_supported_with_phdrs);
-      return true;
-    }
-  }
-  out = outBegin;
 
   while (out != outEnd) {
     bool useSetLMA = false;
@@ -218,7 +207,7 @@ bool GNULDBackend::createScriptProgramHdrs() {
       cur->setPaddr(0);
       evaluateAssignments(*out);
       dotSymbol->setValue(SavedDot);
-      evaluatePostOutputSectionAssignments(*out);
+      evaluateAssignmentsAtEndOfOutputSection(*out);
       ++out;
       continue;
     }
@@ -355,7 +344,7 @@ bool GNULDBackend::createScriptProgramHdrs() {
     }
 
     // Evaluate Assignments at the end of the output section.
-    evaluatePostOutputSectionAssignments(*out);
+    evaluateAssignmentsAtEndOfOutputSection(*out);
     cur->setWanted(cur->wantedInOutput() || cur->size());
     if (!config().getDiagEngine()->diagnose()) {
       return false;

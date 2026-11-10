@@ -1,5 +1,4 @@
-#UNSUPPORTED: windows, darwin
-# Mach-O libLW has no ELF .comment section.
+#UNSUPPORTED: windows
 #---LinkerWrapperCommentSectionTest.test--------------------------- Executable -----------------#
 
 #BEGIN_COMMENT

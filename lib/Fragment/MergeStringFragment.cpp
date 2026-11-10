@@ -69,7 +69,9 @@ size_t MergeStringFragment::size() const {
 }
 
 const MergeableString *MergeStringFragment::findString(uint64_t Offset) const {
-  assert(Offset < getOwningSection()->size());
+  /// FIXME: This case should ideally assert or error rather than return nullptr
+  if (Offset >= getOwningSection()->size())
+    return nullptr;
   return &llvm::partition_point(Strings, [Offset](const MergeableString &S) {
             return S.InputOffset <= Offset;
           })[-1];

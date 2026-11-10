@@ -205,47 +205,47 @@ eld::Expression &ScriptParser::combine(llvm::StringRef Op, eld::Expression &L,
                                        eld::Expression &R) {
   Module &Module = ThisScriptFile.module();
   if (Op == "+")
-    return *(make<BinaryOp>("+", Expression::ADD, Module, L, R));
+    return *(make<Add>(Module, L, R));
   if (Op == "-")
-    return *(make<BinaryOp>("-", Expression::SUBTRACT, Module, L, R));
+    return *(make<Subtract>(Module, L, R));
   if (Op == "*")
-    return *(make<BinaryOp>("*", Expression::MULTIPLY, Module, L, R));
+    return *(make<Multiply>(Module, L, R));
   if (Op == "/") {
     // FIXME: It be useful to pass current location for reporting
     // division by zero error!
-    return *(make<BinaryOp>("/", Expression::DIVIDE, Module, L, R));
+    return *(make<Divide>(Module, L, R));
   }
   if (Op == "%") {
     // FIXME: It be useful to pass current location for reporting
     // modulo by zero error!
-    return *(make<BinaryOp>("%", Expression::MODULO, Module, L, R));
+    return *(make<Modulo>(Module, L, R));
   }
   if (Op == "<<")
-    return *(make<BinaryOp>("<<", Expression::BITWISE_LS, Module, L, R));
+    return *(make<LeftShift>(Module, L, R));
   if (Op == ">>")
-    return *(make<BinaryOp>(">>", Expression::BITWISE_RS, Module, L, R));
+    return *(make<RightShift>(Module, L, R));
   if (Op == "<")
-    return *(make<BinaryOp>("<", Expression::LT, Module, L, R));
+    return *(make<ConditionLT>(Module, L, R));
   if (Op == ">")
-    return *(make<BinaryOp>(">", Expression::GT, Module, L, R));
+    return *(make<ConditionGT>(Module, L, R));
   if (Op == ">=")
-    return *(make<BinaryOp>(">=", Expression::GTE, Module, L, R));
+    return *(make<ConditionGTE>(Module, L, R));
   if (Op == "<=")
-    return *(make<BinaryOp>("<=", Expression::LTE, Module, L, R));
+    return *(make<ConditionLTE>(Module, L, R));
   if (Op == "==")
-    return *(make<BinaryOp>("==", Expression::EQ, Module, L, R));
+    return *(make<ConditionEQ>(Module, L, R));
   if (Op == "!=")
-    return *(make<BinaryOp>("!=", Expression::NEQ, Module, L, R));
+    return *(make<ConditionNEQ>(Module, L, R));
   if (Op == "||")
-    return *(make<BinaryOp>("||", Expression::LOGICAL_OR, Module, L, R));
+    return *(make<LogicalOp>(Expression::LOGICAL_OR, Module, L, R));
   if (Op == "&&")
-    return *(make<BinaryOp>("&&", Expression::LOGICAL_AND, Module, L, R));
+    return *(make<LogicalOp>(Expression::LOGICAL_AND, Module, L, R));
   if (Op == "&")
-    return *(make<BinaryOp>("&", Expression::BITWISE_AND, Module, L, R));
+    return *(make<BitwiseAnd>(Module, L, R));
   if (Op == "^")
-    return *(make<BinaryOp>("^", Expression::BITWISE_XOR, Module, L, R));
+    return *(make<BitwiseXor>(Module, L, R));
   if (Op == "|")
-    return *(make<BinaryOp>("|", Expression::BITWISE_OR, Module, L, R));
+    return *(make<BitwiseOr>(Module, L, R));
   llvm_unreachable("invalid operator");
 }
 
@@ -256,19 +256,19 @@ eld::Expression *ScriptParser::readPrimary() {
   Module &Module = ThisScriptFile.module();
   if (consume("~")) {
     Expression *E = readPrimary();
-    return make<UnaryOp>("~", Expression::COM, Module, *E);
+    return make<Complement>(Module, *E);
   }
   if (consume("!")) {
     Expression *E = readPrimary();
-    return make<UnaryOp>("!", Expression::UNARYNOT, Module, *E);
+    return make<UnaryNot>(Module, *E);
   }
   if (consume("-")) {
     Expression *E = readPrimary();
-    return make<UnaryOp>("-", Expression::UNARYMINUS, Module, *E);
+    return make<UnaryMinus>(Module, *E);
   }
   if (consume("+")) {
     Expression *E = readPrimary();
-    return make<UnaryOp>("+", Expression::UNARYPLUS, Module, *E);
+    return make<UnaryPlus>(Module, *E);
   }
 
   StringRef Tok = next();
@@ -366,8 +366,8 @@ eld::Expression *ScriptParser::readPrimary() {
     Expression *E2 = readExpr();
     expect(")");
     if (Tok == "MIN")
-      return make<BinaryOp>("MIN", Expression::MIN, Module, *E1, *E2);
-    return make<BinaryOp>("MAX", Expression::MAX, Module, *E1, *E2);
+      return make<Min>(Module, *E1, *E2);
+    return make<Max>(Module, *E1, *E2);
   }
   if (Tok == "ORIGIN") {
     StringRef Name = readParenLiteral();
@@ -475,7 +475,6 @@ bool ScriptParser::isValidSymbolName(StringRef S) {
 bool ScriptParser::readSymbolAssignment(StringRef Tok,
                                         Assignment::Type AssignType) {
   StringRef Name = unquote(Tok);
-  size_t AssignLine = getCurrentLineNumber();
   StringRef Op = next(LexState::Expr);
 
   assert(Op == "=" || Op == "*=" || Op == "/=" || Op == "+=" || Op == "-=" ||
@@ -489,39 +488,38 @@ bool ScriptParser::readSymbolAssignment(StringRef Tok,
     char SubOp = Op[0];
     switch (SubOp) {
     case '*':
-      E = make<BinaryOp>("*", Expression::MULTIPLY, Module, *S, *E);
+      E = make<Multiply>(Module, *S, *E);
       break;
     case '/':
-      E = make<BinaryOp>("/", Expression::DIVIDE, Module, *S, *E);
+      E = make<Divide>(Module, *S, *E);
       break;
     case '+':
-      E = make<BinaryOp>("+", Expression::ADD, Module, *S, *E);
+      E = make<Add>(Module, *S, *E);
       break;
     case '-':
-      E = make<BinaryOp>("-", Expression::SUBTRACT, Module, *S, *E);
+      E = make<Subtract>(Module, *S, *E);
       break;
     case '<':
-      E = make<BinaryOp>("<<", Expression::BITWISE_LS, Module, *S, *E);
+      E = make<LeftShift>(Module, *S, *E);
       break;
     case '>':
-      E = make<BinaryOp>(">>", Expression::BITWISE_RS, Module, *S, *E);
+      E = make<RightShift>(Module, *S, *E);
       break;
     case '&':
-      E = make<BinaryOp>("&", Expression::BITWISE_AND, Module, *S, *E);
+      E = make<BitwiseAnd>(Module, *S, *E);
       break;
     case '|':
-      E = make<BinaryOp>("|", Expression::BITWISE_OR, Module, *S, *E);
+      E = make<BitwiseOr>(Module, *S, *E);
       break;
     case '^':
-      E = make<BinaryOp>("^", Expression::BITWISE_XOR, Module, *S, *E);
+      E = make<BitwiseXor>(Module, *S, *E);
       break;
     default:
       llvm_unreachable("");
     }
     E->setAssign();
   }
-  Assignment *Assign = ThisScriptFile.addAssignment(Name.str(), E, AssignType);
-  Assign->setLineNumberInContext(AssignLine);
+  ThisScriptFile.addAssignment(Name.str(), E, AssignType);
   return true;
 }
 
@@ -563,8 +561,6 @@ void ScriptParser::readSections() {
     } else if (readAssignment(Tok)) {
     } else if (Tok == "OVERLAY") {
       readOverlay();
-    } else if (Tok == "ENTRY") {
-      readEntry();
     } else {
       readOutputSectionDescription(Tok);
     }
@@ -630,6 +626,7 @@ void ScriptParser::readOverlayMemberOutputSectionDescription(
   llvm::StringRef OutSectName = unquote(Tok);
 
   OutputSectDesc::Prolog Prologue;
+  Prologue.init();
 
   // Overlay members are just `OutputSectionName { InputSectDesc... }`.
   // They do not support the regular output-section prologue/epilogue syntax.
@@ -862,6 +859,7 @@ InputSectDesc::Spec ScriptParser::readInputSectionDescSpec(StringRef Tok) {
     WildcardSections = ThisScriptFile.getCurrentStringList();
   }
   InputSectDesc::Spec ISDSpec;
+  ISDSpec.initialize();
   ISDSpec.WildcardFilePattern = FilePat;
   ISDSpec.WildcardSectionPattern = WildcardSections;
   ISDSpec.InputArchiveMember = ArchiveMem;
@@ -872,6 +870,7 @@ InputSectDesc::Spec ScriptParser::readInputSectionDescSpec(StringRef Tok) {
 
 OutputSectDesc::Prolog ScriptParser::readOutputSectDescPrologue() {
   OutputSectDesc::Prolog Prologue;
+  Prologue.init();
   if (peek(LexState::Expr) != ":") {
     if (consume("(")) {
       if (!readOutputSectTypeAndPermissions(Prologue, peek())){
@@ -972,6 +971,7 @@ void ScriptParser::readPhdrs() {
   ThisScriptFile.enterPhdrsCmd();
   while (peek() != "}" && !atEOF()) {
     PhdrSpec PhdrSpec;
+    PhdrSpec.init();
     llvm::StringRef NameTok = next();
     PhdrSpec.Name =
         ThisScriptFile.createParserStr(NameTok.data(), NameTok.size());

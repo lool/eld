@@ -1,5 +1,0 @@
-SECTIONS {
-.foo : {
-  *(.text.foo)
-}
-}

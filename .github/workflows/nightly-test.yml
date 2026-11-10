@@ -8,7 +8,6 @@ on:
 
 
 permissions:
-  actions: write
   contents: write
 jobs:
   build-and-runtest-nightly:
@@ -262,8 +261,7 @@ jobs:
         with:
           name: install-nightly-toolchain.tar.xz
           path: install-nightly-toolchain.tar.xz
-          # Keep a fallback copy in case the workflow fails before cleanup.
-          retention-days: 7
+          retention-days: 2
 
       - name: Check if biannual release day (Jan 1 or Jul 1)
         id: release_day
@@ -277,7 +275,7 @@ jobs:
 
       - name: Upload ELD release to GitHub
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && steps.release_day.outputs.is_release_day == 'true')
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228
         with:
           tag_name: nightly
           name: Nightly ELD Release
@@ -307,9 +305,3 @@ jobs:
           run-id: ${{github.run_id}}
           arch-name: "all"
           branch-name: "${{env.BUILD_BRANCH}}"
-
-      - name: Delete older nightly toolchains
-        continue-on-error: true
-        uses: ./llvm-project/llvm/tools/eld/.github/workflows/DeleteOldArtifacts
-        with:
-          artifact-names: install-nightly-toolchain.tar.xz

@@ -3,9 +3,9 @@ llvm_add_library(ELDLayout STATIC LayoutInfo.cpp
 
 target_link_libraries(
   ELDLayout
-  PRIVATE ELDConfig
-          ELDFragment
-          ELDSupport
-          ELDDiagnostics
-          ELDTarget
-          ELDSymbolResolver)
+  ELDConfig
+  ELDFragment
+  ELDSupport
+  ELDDiagnostics
+  ELDTarget
+  ELDSymbolResolver)

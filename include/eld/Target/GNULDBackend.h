@@ -55,7 +55,7 @@ class SFrameSection;
 class ELFDynamic;
 class ELFDynObjFileFormat;
 class ELFExecFileFormat;
-class InputFile;
+class ELFObjectFile;
 class ELFObjectFileFormat;
 class ELFSegmentFactory;
 #ifdef ELD_ENABLE_SYMBOL_VERSIONING
@@ -97,7 +97,7 @@ public:
     uint64_t offset = 0;
   };
 
-  typedef std::tuple<ResolveInfo::Type, uint64_t, InputFile *> SymDefInfo;
+  typedef std::tuple<ResolveInfo::Type, uint64_t, InputFile *, bool> SymDefInfo;
 
   // Based on Kind in LDFileFormat to define basic section orders for ELF,
   // and refer gold linker to add more enumerations to handle Regular and
@@ -463,24 +463,19 @@ public:
 
   virtual bool initRelocator() = 0;
 
+  void createInternalInputs();
+
   virtual void initTargetSections(ObjectBuilder &pBuilder) = 0;
 
-  virtual void initDynamicSections(InputFile &) {}
+  ELFObjectFile *getDynamicSectionHeadersInputFile() const {
+    return m_DynamicSectionHeadersInputFile;
+  }
 
-  struct DynamicSectionLayout {
-    uint32_t RelType = 0;
-    uint32_t RelAlign = 0;
-    uint32_t GOTAlign = 0;
-    uint32_t GOTPLTAlign = 0;
-    uint32_t PLTAlign = 0;
-  };
-
-  /// Create this input file's dynamic relocation sections. On the first
-  /// call, create the shared .got/.got.plt/.plt too.
-  void initDynamicSections(InputFile &InputFile,
-                           const DynamicSectionLayout &Layout);
+  virtual void initDynamicSections(ELFObjectFile &) {}
 
   virtual void initTargetSymbols() = 0;
+
+  virtual void initPatchSections(ELFObjectFile &) {}
 
   /// getRelEntrySize - the size in BYTE of rel type relocation
   virtual size_t getRelEntrySize() = 0;
@@ -493,8 +488,6 @@ public:
   uint64_t getSymbolSize(LDSymbol *pSymbol) const;
 
   uint64_t getSymbolInfo(LDSymbol *pSymbol) const;
-
-  uint8_t getSymbolBinding(LDSymbol *pSymbol) const;
 
   uint64_t getSymbolValue(LDSymbol *pSymbol) const;
 
@@ -517,13 +510,11 @@ public:
   /// Script
   bool createScriptProgramHdrs();
 
-  void warnRWXSegments();
-
   bool assignOffsets(uint64_t Offset);
 
   void evaluateAssignments(OutputSectionEntry *output);
 
-  void evaluatePostOutputSectionAssignments(OutputSectionEntry *output);
+  void evaluateAssignmentsAtEndOfOutputSection(OutputSectionEntry *output);
 
   // Print padding between end and start fragments of adjacent rules
   std::vector<PaddingT>
@@ -698,9 +689,10 @@ public:
 
   void addSymDefProvideSymbol(llvm::StringRef symName,
                               ResolveInfo::Type resolverType, uint64_t symVal,
-                              InputFile *file) {
+                              InputFile *file, bool isPatchable = false) {
     if (!m_SymDefProvideMap.count(symName))
-      m_SymDefProvideMap[symName] = std::make_tuple(resolverType, symVal, file);
+      m_SymDefProvideMap[symName] =
+          std::make_tuple(resolverType, symVal, file, isPatchable);
   }
 
   LDSymbol *canProvideSymbol(ResolveInfo *R);
@@ -732,6 +724,10 @@ public:
   void recordRelativeReloc(Relocation *R, const Relocation *N) {
     m_RelativeRelocMap[N] = R;
   }
+
+  // Patching sections.
+  ELFSection *getGOTPatch() const;
+  ELFSection *getRelaPatch() const;
 
   // -----------------Segment Size Helper --------------------------------
   bool isOffsetAssigned() const { return m_OffsetsAssigned; }
@@ -927,6 +923,11 @@ public:
   bool isPhdrNeeded() const { return m_NeedPhdr; }
 
   // ----------------------- Patching -----------------------------------
+  // Absolute PLTs are used to redirect symbols in patch builds.
+  void recordAbsolutePLT(ResolveInfo *, const ResolveInfo *);
+
+  const ResolveInfo *findAbsolutePLT(ResolveInfo *I) const;
+
   // Symbol versioning helpers
 #ifdef ELD_ENABLE_SYMBOL_VERSIONING
   void initSymbolVersioningSections();
@@ -1003,7 +1004,7 @@ private:
 
   // Evaluate defsym assignments and script assignments that appear outside
   // sections.
-  void evaluateBeforeSectionsAssignments(bool evaluateAsserts = true);
+  void evaluateScriptAssignments(bool evaluateAsserts = true);
 
   bool isRelROSection(const ELFSection *sect) const;
 
@@ -1130,26 +1131,6 @@ private:
   void setSymbolVersionID(const ResolveInfo *R, uint16_t VerID) {
     OutputVersionIDs[R] = VerID;
   }
-
-public:
-  // Records non-canonical versioned symbols. It is primarily used to
-  // suppress emitting of non-canonical symbols in the output symbol tables.
-  void addNonCanonicalVersionedSym(const ResolveInfo *R) {
-    NonCanonicalVersionedSyms.insert(R);
-  }
-
-  bool isNonCanonicalVersionedSym(const ResolveInfo *R) const {
-    return NonCanonicalVersionedSyms.count(R) != 0;
-  }
-
-  // Reconstruct the .symtab strtab string for a ResolveInfo:
-  //   - shared-library origin: single `@` (canonical name unchanged).
-  //   - object origin, default-version flag set: "base@@version".
-  //   - object origin, non-default:               "base@version".
-  //   - non-versioned:                            R.name() unchanged.
-  std::string getSymbolTableName(const ResolveInfo &R) const;
-
-private:
 #endif
 
 protected:
@@ -1287,11 +1268,7 @@ protected:
   std::unordered_map<std::string, ScriptMemoryRegion *> m_MemoryRegionMap;
 
   // Dynamic linking
-  ELFSection *GOTSection = nullptr;
-  ELFSection *GOTPLTSection = nullptr;
-  ELFSection *PLTSection = nullptr;
-  ELFSection *RelDynSection = nullptr;
-  ELFSection *RelPLTSection = nullptr;
+  ELFObjectFile *m_DynamicSectionHeadersInputFile = nullptr;
   LDSymbol *m_pGOTSymbol = nullptr;
   llvm::DenseMap<const Relocation *, Relocation *> m_RelativeRelocMap;
 
@@ -1299,6 +1276,9 @@ protected:
   // (R_*_IRELATIVE) support.
   LDSymbol *m_pIRelativeStart = nullptr;
   LDSymbol *m_pIRelativeEnd = nullptr;
+
+  // Patching.
+  llvm::DenseMap<ResolveInfo *, const ResolveInfo *> m_AbsolutePLTMap;
 
   std::optional<uint64_t> m_ImageStartVMA;
 
@@ -1317,7 +1297,6 @@ protected:
   ELFSection *GNUVerNeedSection = nullptr;
   GNUVerNeedFragment *GNUVerNeedFrag = nullptr;
   std::unordered_map<const ResolveInfo *, uint16_t> OutputVersionIDs;
-  std::unordered_set<const ResolveInfo *> NonCanonicalVersionedSyms;
 #endif
 
   llvm::StringMap<const Assignment *> SymbolNameToLatestAssignment;

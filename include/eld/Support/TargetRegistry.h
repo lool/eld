@@ -26,12 +26,7 @@ private:
   static std::vector<eld::Target *> TargetList;
 
 public:
-  using TargetRange =
-      llvm::iterator_range<std::vector<eld::Target *>::iterator>;
-  using TargetConstRange =
-      llvm::iterator_range<std::vector<eld::Target *>::const_iterator>;
-
-  static TargetRange targets() {
+  static llvm::iterator_range<std::vector<eld::Target *>::iterator> targets() {
     return llvm::make_range(TargetList.begin(), TargetList.end());
   }
 

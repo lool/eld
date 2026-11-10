@@ -55,7 +55,7 @@ public:
   void initTargetSections(ObjectBuilder &pBuilder) override;
 
   /// Create dynamic input sections in an input file.
-  void initDynamicSections(InputFile &) override;
+  void initDynamicSections(ELFObjectFile &) override;
 
   /// initTargetSymbols - initialize target dependent symbols in output.
   void initTargetSymbols() override;
@@ -121,7 +121,8 @@ public:
   Relocation::Type getCopyRelType() const override;
 
   // ---  GOT Support ------
-  ARMGOT *createGOT(GOT::GOTType T, ResolveInfo *sym, bool SkipPLTRef = false);
+  ARMGOT *createGOT(GOT::GOTType T, ELFObjectFile *Obj, ResolveInfo *sym,
+                    bool SkipPLTRef = false);
 
   void recordGOT(ResolveInfo *, ARMGOT *);
 
@@ -130,7 +131,8 @@ public:
   ARMGOT *findEntryInGOT(ResolveInfo *) const;
 
   // ---  PLT Support ------
-  ARMPLT *createPLT(ResolveInfo *sym, bool isIRelative = false);
+  ARMPLT *createPLT(ELFObjectFile *Obj, ResolveInfo *sym,
+                    bool isIRelative = false);
 
   void recordPLT(ResolveInfo *, ARMPLT *);
 
@@ -233,10 +235,6 @@ public:
   void setDefaultConfigs() override;
 
 private:
-  /// Derives the output float ABI e_flags bits from the merged
-  /// Tag_ABI_VFP_args build attribute.
-  void updateFloatABIFlag();
-
   void createAttributeSection(uint32_t Flag, uint32_t Align);
 
 private:

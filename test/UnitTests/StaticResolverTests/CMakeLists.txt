@@ -1,9 +1,5 @@
 add_eld_unittest(StaticResolverTests StaticResolverTest.cpp)
 
-set(_lto_lib)
-if(NOT APPLE)
-  set(_lto_lib LLVMLTO)
-endif()
 target_link_libraries(
   StaticResolverTests
   PRIVATE ELDCore
@@ -11,6 +7,6 @@ target_link_libraries(
           ELDSymbolResolver
           ELDTarget
           ELDObject
-          ${_lto_lib}
+          LLVMLTO
           LW
           ${system_libs})

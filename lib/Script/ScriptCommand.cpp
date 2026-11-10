@@ -36,16 +36,6 @@ void ScriptCommand::dumpMap(llvm::raw_ostream &Ostream, bool Color,
     Ostream.resetColor();
 }
 
-eld::Expected<void> ScriptCommand::activateOnce(Module &M) {
-  if (Activated)
-    return eld::Expected<void>();
-  eld::Expected<void> E = activate(M);
-  if (!E)
-    return E;
-  Activated = true;
-  return eld::Expected<void>();
-}
-
 uint32_t ScriptCommand::getDepth() const {
   uint32_t Depth = 0;
   eld::ScriptCommand *Parent = ParentScriptCommand;
@@ -62,11 +52,8 @@ void ScriptCommand::doIndent(llvm::raw_ostream &Outs) const {
 }
 
 std::string ScriptCommand::getContext() const {
-  return ThisScriptFile->getInput()->decoratedPath();
-}
-
-std::string ScriptCommand::getContextWithLineNumber() const {
-  return getContext() + (hasLineNumberInContext()
-                             ? ":" + std::to_string(getLineNumberInContext())
-                             : "");
+  return ThisScriptFile->getInput()->decoratedPath() +
+         (hasLineNumberInContext()
+              ? ":" + std::to_string(getLineNumberInContext())
+              : "");
 }

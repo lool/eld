@@ -14,7 +14,6 @@
 #define ELD_OBJECT_OBJECTLINKER_H
 #include "eld/Core/Module.h"
 #include "eld/PluginAPI/Expected.h"
-#include "eld/Script/ScriptFile.h"
 #include "eld/Support/MappingFile.h"
 #include "eld/Support/Path.h"
 #include "eld/Target/Relocator.h"
@@ -56,7 +55,6 @@ class LibReader;
 class Input;
 class InputFile;
 class InputTree;
-class LinkerScriptFile;
 class IRBuilder;
 class LinkerConfig;
 class Module;
@@ -97,12 +95,6 @@ public:
   void parseDynList();
 
   bool parseVersionScript();
-
-  /// Assigns version nodes to symbols with GNU ld semantics:
-  /// - Pass 1: Exact matches (forward order, first wins, warns on reassign)
-  /// - Pass 2: Non-* wildcards (reverse order, last wins)
-  /// - Pass 3: * wildcard (reverse order, last wins, lowest priority)
-  void assignVersionNodesToSymbols();
 
   /// linkable - check the linkability of current LinkerConfig
   ///  Check list:
@@ -301,10 +293,7 @@ public:
   bool sortSections(RuleContainer *I, bool SortRule);
 
   // -------------------LinkerScript Support--------------------------------
-  bool parseLinkerScript(InputFile *I);
-
-  bool readAndActivateLinkerScript(InputFile *I,
-                                   ScriptFile::ScriptActivationKind Kind);
+  bool readLinkerScript(InputFile *I);
 
   bool readInputs(const std::vector<Node *> &N);
 
@@ -411,12 +400,11 @@ public:
   bool emitArchiveMemberReport(llvm::StringRef Filename) const;
 
 private:
-  /// Validates and registers every node of a single parsed VersionScript
-  /// DecoratedPath is used only for diagnostics.
-  bool registerVersionScriptNodes(const VersionScript *VS,
-                                  llvm::StringRef DecoratedPath);
-
-  void createDefaultSymverNode();
+  /// Assigns version nodes to symbols with GNU ld semantics:
+  /// - Pass 1: Exact matches (forward order, first wins, warns on reassign)
+  /// - Pass 2: Non-* wildcards (reverse order, last wins)
+  /// - Pass 3: * wildcard (reverse order, last wins, lowest priority)
+  void assignVersionNodesToSymbols();
 
   std::unique_ptr<llvm::lto::LTO> ltoInit(llvm::lto::Config Conf,
                                           bool CompileToAssembly);

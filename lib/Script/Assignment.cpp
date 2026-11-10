@@ -20,7 +20,6 @@
 #include "eld/Script/Expression.h"
 #include "eld/SymbolResolver/LDSymbol.h"
 #include "llvm/Support/Casting.h"
-#include "llvm/Support/ErrorHandling.h"
 #include <cassert>
 
 using namespace eld;
@@ -74,24 +73,22 @@ void Assignment::dump(llvm::raw_ostream &Outs) const {
 
 void Assignment::trace(llvm::raw_ostream &Outs) const {
   switch (AssignmentLevel) {
-  case Unknown:
-    llvm_unreachable("assignment level must be resolved before tracing");
-  case BeforeSections:
+  case BEFORE_SECTIONS:
     Outs << "BEFORE_SECTIONS   >>  ";
     break;
-  case AfterSections:
+  case AFTER_SECTIONS:
     Outs << "AFTER_SECTIONS    >>  ";
     break;
-  case AfterInputSectDesc:
+  case INPUT_SECTION:
     Outs << "    INSIDE_OUTPUT_SECTION    >>  ";
     break;
-  case AfterOutputSection:
+  case SECTIONS_END:
     Outs << "  OUTPUT_SECTION(EPILOGUE)   >>  ";
     break;
   }
   Outs << Name << "(" << ExpressionToEvaluate->result() << ") = ";
 
-  ExpressionToEvaluate->dump(Outs);
+  ExpressionToEvaluate->dump(llvm::outs());
 
   Outs << ";\n";
 }
@@ -100,18 +97,14 @@ void Assignment::dumpMap(llvm::raw_ostream &Ostream, bool Color,
                          bool UseNewLine, bool WithValues,
                          bool AddIndent) const {
   switch (AssignmentLevel) {
-  case Unknown:
-    // We should not assert here. This case can be reached when the link
-    // fails/crashes during input reading and the map-file is requested.
-    // llvm_unreachable("assignment level must be resolved before map dump");
-  case BeforeSections:
-  case AfterSections: {
+  case BEFORE_SECTIONS:
+  case AFTER_SECTIONS: {
     if (Color)
       Ostream.changeColor(llvm::raw_ostream::GREEN);
     break;
   }
 
-  case AfterInputSectDesc: {
+  case INPUT_SECTION: {
     if (Color)
       Ostream.changeColor(llvm::raw_ostream::YELLOW);
     if (AddIndent)
@@ -119,7 +112,7 @@ void Assignment::dumpMap(llvm::raw_ostream &Ostream, bool Color,
     break;
   }
 
-  case AfterOutputSection: {
+  case SECTIONS_END: {
     if (Color)
       Ostream.changeColor(llvm::raw_ostream::MAGENTA);
     break;
@@ -180,30 +173,23 @@ eld::Expected<void> Assignment::activate(Module &CurModule) {
 
   ExpressionToEvaluate->setContext(getContext());
 
-  if (AssignmentLevel == Unknown)
-    AssignmentLevel = Script.hasSeenSectionsForAssignmentLevels()
-                          ? AfterSections
-                          : BeforeSections;
-
   switch (AssignmentLevel) {
-  case Unknown:
-    llvm_unreachable("assignment level must be resolved before activation");
-  case BeforeSections:
+  case BEFORE_SECTIONS:
+  case AFTER_SECTIONS:
     break;
 
-  case AfterSections:
-  case AfterOutputSection: {
-    SectionMap::reference Out = Script.sectionMap().back();
-    Out->getPostOutputSectionAssignments().push_back(this);
-    break;
-  }
-
-  case AfterInputSectDesc: {
+  case INPUT_SECTION: {
     OutputSectionEntry::reference In = Script.sectionMap().back()->back();
     In->symAssignments().push_back(this);
     break;
   }
+
+  case SECTIONS_END: {
+    SectionMap::reference Out = Script.sectionMap().back();
+    Out->sectionEndAssignments().push_back(this);
+    break;
   }
+  } // end of switch
   return eld::Expected<void>();
 }
 
@@ -240,7 +226,7 @@ bool Assignment::assign(Module &CurModule, const ELFSection *Section) {
   Backend.updateLatestAssignment(Name, this);
 
   if (CurModule.getPrinter()->traceAssignments())
-    trace(llvm::errs());
+    trace(llvm::outs());
   return true;
 }
 

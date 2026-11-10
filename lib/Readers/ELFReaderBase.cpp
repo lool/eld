@@ -111,7 +111,10 @@ ResolveInfo::Desc ELFReaderBase::getSymbolDesc(const GNULDBackend &backend,
       (binding != llvm::ELF::STB_LOCAL &&
        (ObjFile->getELFSection(shndx)->isIgnore() ||
         ObjFile->getELFSection(shndx)->isDiscard()))) {
-    return ResolveInfo::Undefined;
+    // Sections of patch-base symbols are not loaded, but the symbols will be
+    // converted to absolute later in IRBuilder::addSymbol.
+    if (!inputFile.getInput()->getAttribute().isPatchBase())
+      return ResolveInfo::Undefined;
   }
 
   return ResolveInfo::Define;

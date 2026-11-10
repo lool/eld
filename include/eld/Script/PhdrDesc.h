@@ -34,12 +34,21 @@ struct PhdrSpec {
 
   Expression *flags() const { return SectionFlags; }
 
-  const StrToken *Name = nullptr;
-  uint32_t ThisType = 0;
-  bool ScriptHasFileHdr = false;
-  bool ScriptHasPhdr = false;
-  Expression *FixedAddress = nullptr;
-  Expression *SectionFlags = nullptr;
+  void init() {
+    Name = nullptr;
+    ThisType = 0;
+    ScriptHasFileHdr = false;
+    ScriptHasPhdr = false;
+    FixedAddress = nullptr;
+    SectionFlags = nullptr;
+  }
+
+  const StrToken *Name;
+  uint32_t ThisType;
+  bool ScriptHasFileHdr;
+  bool ScriptHasPhdr;
+  Expression *FixedAddress;
+  Expression *SectionFlags;
 };
 
 /** \class PhdrDesc

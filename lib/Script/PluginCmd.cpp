@@ -27,29 +27,29 @@ eld::Expected<void> PluginCmd::activate(Module &CurModule) {
 
 void PluginCmd::dump(llvm::raw_ostream &Outs) const {
   if (!Options.empty()) {
-    Outs << getPluginDirectiveName() << "(\"" << Name << "\", "
+    Outs << getPluginType() << "(\"" << Name << "\", "
          << "\"" << R << "\", "
          << "\"" << Options << "\");";
     Outs << "\n";
     return;
   }
-  Outs << getPluginDirectiveName() << "(\"" << Name << "\", "
+  Outs << getPluginType() << "(\"" << Name << "\", "
        << "\"" << R << "\");";
   Outs << "\n";
 }
 
 void PluginCmd::dumpPluginInfo(llvm::raw_ostream &Outs) const {
   if (!Options.empty()) {
-    Outs << getPluginDirectiveName() << "(\"" << Name << "\", "
+    Outs << getPluginType() << "(\"" << Name << "\", "
          << "\"" << R << "\", "
          << "\"" << Options << "\")";
     return;
   }
-  Outs << getPluginDirectiveName() << "(\"" << Name << "\", "
+  Outs << getPluginType() << "(\"" << Name << "\", "
        << "\"" << R << "\")";
 }
 
-std::string PluginCmd::getPluginDirectiveName() const {
+std::string PluginCmd::getPluginType() const {
   switch (T) {
   case plugin::PluginBase::Type::ControlFileSize:
     return "PLUGIN_CONTROL_FILESZ";

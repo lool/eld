@@ -19,9 +19,6 @@ public:
 
   uint64_t startAddr(bool linkerScriptHasSectionsCmd, bool isDynExec,
                      bool loadPhdr) const override {
-    if (linkerScriptHasSectionsCmd)
-      return 0;
-
     if (m_Config.codeGenType() == LinkerConfig::Exec) {
       return 0x400000;
     }
