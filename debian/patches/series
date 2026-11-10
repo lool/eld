@@ -1,4 +1,4 @@
 Use-keyword-form-of-target_link_libraries-after-llvm_add_library.patch
 Place-build-outputs-in-bin-and-lib-when-using-an-external-LLVM.patch
 Link-LLVM-components-via-LINK_COMPONENTS.patch
-Allow-overriding-CMAKE_INSTALL_RPATH_USE_LINK_PATH.patch
+Allow-overriding-RUNPATH-usage.patch
