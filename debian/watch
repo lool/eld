@@ -1,6 +1,5 @@
 Version: 5
 
 Source: https://github.com/qualcomm/eld/tags
-Matching-Pattern: .*/archive/refs/tags/v@ANY_VERSION@@ARCHIVE_EXT@
-Repacksuffix: +ds
-Dversionmangle: auto
+Matching-Pattern: .*/archive/refs/tags/(?:v|release/)?@ANY_VERSION@@ARCHIVE_EXT@
+Uversionmangle: s/-?(rc\d+)$/~$1/

@@ -2,11 +2,6 @@ Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: eld
 Upstream-Contact: https://github.com/qualcomm/eld/issues
 Source: https://github.com/qualcomm/eld
-Files-Excluded:
- presentations
-Comment:
- presentations/ only contains PDF slides without their sources; it is
- excluded from the repacked upstream tarball.
 
 Files: *
 Copyright: Qualcomm Technologies, Inc. and/or its subsidiaries.
