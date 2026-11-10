@@ -1,0 +1,40 @@
+From: Dhruv Menon <70323154+malto101@users.noreply.github.com>
+Date: Thu, 10 Sep 2026 02:21:54 +0530
+Subject: Place build outputs in bin/ and lib/ when using an external LLVM
+
+When building against an external LLVM, CMAKE_RUNTIME_OUTPUT_DIRECTORY and
+CMAKE_LIBRARY_OUTPUT_DIRECTORY are unset, so ld.eld ends up in tools/eld/
+of the build tree, the $ORIGIN/../lib RPATH does not resolve there, and
+llvm_add_tool_symlink() writes the <target>-link drivers to an
+"ARG_OUTPUT_DIR-NOTFOUND" directory.
+
+This is the relevant part of upstream commit eaff8ac5 ("[MacOS][Support]
+Add MacOS as a host for ELD (#1818)") from main.
+
+Origin: backport, https://github.com/qualcomm/eld/commit/eaff8ac56cccfb7c6c80f95b2fa04d36376401da
+Applied-Upstream: eaff8ac56cccfb7c6c80f95b2fa04d36376401da
+Last-Update: 2026-11-11
+---
+ CMakeLists.txt | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 53ccf1c..c38de7a 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -202,6 +202,15 @@ if(UNIX)
+   set(CMAKE_INSTALL_RPATH "\$ORIGIN/../lib")
+ endif()
+ 
++# Match LLVM's bin/lib layout so $ORIGIN / @loader_path/../lib resolves in the
++# build tree as well as after install. Integrated LLVM builds already set these.
++if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
++  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
++endif()
++if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY)
++  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
++endif()
++
+ # Configure header files
+ configure_file(${ELD_SOURCE_DIR}/include/eld/Config/Config.h.cmake
+                ${ELD_BINARY_DIR}/include/eld/Config/Config.h)
