@@ -7,6 +7,10 @@ Files: *
 Copyright: Qualcomm Technologies, Inc. and/or its subsidiaries.
 License: BSD-3-Clause
 
+Files: debian/*
+Copyright: Qualcomm Technologies, Inc. and/or its subsidiaries.
+License: BSD-3-Clause
+
 Files:
  include/eld/ScriptParser/ScriptLexer.h
  include/eld/ScriptParser/ScriptParser.h
@@ -32,10 +36,6 @@ License: BSD-3-Clause and Apache-2.0 WITH LLVM-exception
 Comment:
  These files are derived from, or include code from, the LLVM Project
  (notably lld).
-
-Files: debian/*
-Copyright: 2026 Loïc Minier <lool@debian.org>
-License: BSD-3-Clause
 
 License: BSD-3-Clause
  Redistribution and use in source and binary forms, with or without
