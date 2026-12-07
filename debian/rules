@@ -24,7 +24,8 @@ override_dh_auto_configure:
 		-DLLVM_ENABLE_SPHINX=OFF \
 		-DELD_INCLUDE_TESTS=OFF \
 		-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-		-DELD_TEMPLATES_INSTALL_DIR=/usr/share/eld/templates
+		-DELD_TEMPLATES_INSTALL_DIR=/usr/share/eld/templates \
+		-DELD_INSTALL_PLUGINS=OFF
 
 # Upstream tests need an LLVM source tree and are disabled for builds
 # against an external LLVM; do a smoke test instead.
@@ -35,7 +36,5 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 execute_after_dh_auto_install:
-	# Example plugin, not useful at runtime.
-	rm debian/eld$(ELD_PREFIX)/lib/libHelloWorldPlugin.so*
 	install -D -m 0644 etc/vim/ftdetect_eld.vim \
 		debian/eld/usr/share/vim/addons/ftdetect/eld.vim
