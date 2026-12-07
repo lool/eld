@@ -23,7 +23,8 @@ override_dh_auto_configure:
 		-DELD_TARGETS_TO_BUILD="Hexagon;AArch64;ARM;RISCV;X86" \
 		-DLLVM_ENABLE_SPHINX=OFF \
 		-DELD_INCLUDE_TESTS=OFF \
-		-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
+		-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
+		-DELD_TEMPLATES_INSTALL_DIR=/usr/share/eld/templates
 
 # Upstream tests need an LLVM source tree and are disabled for builds
 # against an external LLVM; do a smoke test instead.
@@ -34,9 +35,6 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 execute_after_dh_auto_install:
-	# Move architecture-independent data out of the private prefix.
-	mkdir -p debian/eld/usr/share/eld
-	mv debian/eld$(ELD_PREFIX)/templates debian/eld/usr/share/eld/templates
 	# Upstream installs copies of ld.eld for the per-target driver names;
 	# replace them with symlinks.
 	for l in aarch64-link arm-link hexagon-link riscv-link x86_64-link; do \
