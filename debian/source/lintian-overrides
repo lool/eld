@@ -1,0 +1,6 @@
+# Malformed archive on purpose, input of a test for bad archives.
+eld source: unpack-message-for-orig *test/Common/standalone/BadArchive/Inputs/bad.a
+eld source: unpack-message-for-source *test/Common/standalone/BadArchive/Inputs/bad.a
+# Prebuilt ELF files used as test inputs.
+eld source: source-contains-prebuilt-binary [test/*]
+eld source: source-is-missing [test/*]
