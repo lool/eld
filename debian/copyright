@@ -17,6 +17,7 @@ Copyright: 2021 Qualcomm Innovation Center, Inc.
 License: BSD-3-Clause
 
 Files:
+ include/eld/Driver/GnuLinkerOptions.td
  include/eld/ScriptParser/ScriptLexer.h
  include/eld/ScriptParser/ScriptParser.h
  include/eld/Support/Memory.h
