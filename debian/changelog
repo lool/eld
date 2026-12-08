@@ -1,5 +1,5 @@
-eld (23.1.5+git20261207.ba4e7ed8-1) unstable; urgency=medium
+eld (23.1.5.1-1) unstable; urgency=medium
 
   * Initial release. (Closes: #1156735)
 
- -- Loïc Minier <lool@debian.org>  Tue, 08 Dec 2026 03:01:44 +0100
+ -- Loïc Minier <lool@debian.org>  Tue, 08 Dec 2026 03:05:09 +0100
