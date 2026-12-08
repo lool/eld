@@ -29,18 +29,17 @@ Depends:
 Suggests:
  clang,
  vim-addon-manager,
-Description: Embedded Linker, an ELF linker for embedded systems
- ELD is an ELF linker designed to meet the needs of embedded software
- projects. It aims to be a drop-in replacement for the GNU linker, with a
- smaller memory footprint, faster link times and a customizable link
- behavior.
+Description: ELF linker for embedded systems
+ ELD is an LLVM-based ELF linker designed for embedded software projects.
+ It aims to be a drop-in replacement for the GNU linker, accepting most of
+ its command-line options and linker script syntax.
  .
- ELD supports the Hexagon, ARM, AArch64, RISC-V and x86-64 targets and
- provides static, dynamic and partial linking, LTO, GNU ld compatible
- command-line options and linker scripts, detailed map files, a
- reproduce functionality and a linker plugin API.
+ ELD supports the Hexagon, ARM, AArch64, RISC-V and x86-64 targets, static,
+ dynamic and partial linking, link-time optimization of LLVM bitcode,
+ detailed text and YAML map files, reproducer archives and a plugin API to
+ customize the link.
  .
- The linker is installed as /usr/bin/ld.eld; per-target driver names
- (aarch64-link, arm-link, hexagon-link, riscv-link and x86_64-link), the
- YAMLMapParser map file tool, and the plugin API headers and library are
- available under /usr/lib/eld.
+ The linker is installed as ld.eld and does not replace the default
+ linker; use it with clang -fuse-ld=eld or by running ld.eld directly.
+ Per-target drivers, the plugin API headers and library, and the
+ YAMLMapParser map file tool are available under /usr/lib/eld.
