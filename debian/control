@@ -27,7 +27,7 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
 Suggests:
- clang,
+ clang-23,
  vim-addon-manager,
 Description: ELF linker for embedded systems
  ELD is an LLVM-based ELF linker designed for embedded software projects.
