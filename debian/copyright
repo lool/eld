@@ -17,6 +17,246 @@ Copyright: 2021 Qualcomm Innovation Center, Inc.
 License: BSD-3-Clause
 
 Files:
+ include/eld/BranchIsland/BranchIslandFactory.h
+ include/eld/BranchIsland/BranchIsland.h
+ include/eld/BranchIsland/StubFactory.h
+ include/eld/Config/GeneralOptions.h
+ include/eld/Config/LinkerConfig.h
+ include/eld/Config/Linkers.def.cmake
+ include/eld/Config/Linkers.def.in
+ include/eld/Config/TargetOptions.h
+ include/eld/Config/Targets.def.cmake
+ include/eld/Config/Targets.def.in
+ include/eld/Core/Linker.h
+ include/eld/Core/LinkerScript.h
+ include/eld/Core/Module.h
+ include/eld/Diagnostics/DiagAttribute.inc
+ include/eld/Diagnostics/DiagBackends.inc
+ include/eld/Diagnostics/DiagCommonKinds.inc
+ include/eld/Diagnostics/DiagDynamicLink.inc
+ include/eld/Diagnostics/DiagLayouts.inc
+ include/eld/Diagnostics/DiagLDScript.inc
+ include/eld/Diagnostics/DiagLTO.inc
+ include/eld/Diagnostics/DiagnosticEngine.h
+ include/eld/Diagnostics/Diagnostic.h
+ include/eld/Diagnostics/DiagnosticInfos.h
+ include/eld/Diagnostics/DiagnosticPrinter.h
+ include/eld/Diagnostics/DiagPlugin.inc
+ include/eld/Diagnostics/DiagReaders.inc
+ include/eld/Diagnostics/DiagRelocations.inc
+ include/eld/Diagnostics/DiagStats.inc
+ include/eld/Diagnostics/DiagSymbolResolutions.inc
+ include/eld/Diagnostics/DiagSymbolVersioning.inc
+ include/eld/Diagnostics/DiagTraceAssignments.inc
+ include/eld/Diagnostics/DiagTraceFiles.inc
+ include/eld/Diagnostics/DiagTraceGC.inc
+ include/eld/Diagnostics/DiagTraceSymbols.inc
+ include/eld/Diagnostics/DiagTraceTrampolines.inc
+ include/eld/Diagnostics/DiagVerbose.inc
+ include/eld/Diagnostics/DiagWriters.inc
+ include/eld/Diagnostics/MsgHandler.h
+ include/eld/Diagnostics/PluginDiags.inc
+ include/eld/Fragment/FillFragment.h
+ include/eld/Fragment/Fragment.h
+ include/eld/Fragment/FragmentRef.h
+ include/eld/Fragment/GNUVerDefFragment.h
+ include/eld/Fragment/GNUVerNeedFragment.h
+ include/eld/Fragment/GNUVerSymFragment.h
+ include/eld/Fragment/RegionFragment.h
+ include/eld/Fragment/Stub.h
+ include/eld/Fragment/TargetFragment.h
+ include/eld/GarbageCollection/GarbageCollection.h
+ include/eld/Input/ArchiveFile.h
+ include/eld/Input/ELDDirectory.h
+ include/eld/Input/InputAction.h
+ include/eld/Input/InputBuilder.h
+ include/eld/Input/Input.h
+ include/eld/Input/InputTree.h
+ include/eld/Input/SearchDirs.h
+ include/eld/Input/ZOption.h
+ include/eld/Object/GroupReader.h
+ include/eld/Object/LibReader.h
+ include/eld/Object/ObjectBuilder.h
+ include/eld/Object/ObjectLinker.h
+ include/eld/Object/SectionMap.h
+ include/eld/Readers/ELFSection.h
+ include/eld/Readers/Relocation.h
+ include/eld/Script/Assignment.h
+ include/eld/Script/EntryCmd.h
+ include/eld/Script/FileToken.h
+ include/eld/Script/InputSectDesc.h
+ include/eld/Script/InputToken.h
+ include/eld/Script/NameSpec.h
+ include/eld/Script/OutputFormatCmd.h
+ include/eld/Script/OutputSectDesc.h
+ include/eld/Script/OverlayDesc.h
+ include/eld/Script/ScriptAction.h
+ include/eld/Script/ScriptCommand.h
+ include/eld/Script/ScriptFile.h
+ include/eld/Script/ScriptReader.h
+ include/eld/Script/ScriptSymbol.h
+ include/eld/Script/SearchDirCmd.h
+ include/eld/Script/SectionsCmd.h
+ include/eld/Script/StringList.h
+ include/eld/Script/StrToken.h
+ include/eld/Script/WildcardPattern.h
+ include/eld/Support/MemoryArea.h
+ include/eld/Support/MsgHandling.h
+ include/eld/Support/Path.h
+ include/eld/Support/Target.h
+ include/eld/Support/TargetRegistry.h
+ include/eld/Support/TargetSelect.h
+ include/eld/SymbolResolver/IRBuilder.h
+ include/eld/SymbolResolver/LDSymbol.h
+ include/eld/SymbolResolver/NamePool.h
+ include/eld/SymbolResolver/ResolveInfo.h
+ include/eld/SymbolResolver/Resolver.h
+ include/eld/SymbolResolver/StaticResolver.h
+ include/eld/Target/ELFDynamic.h
+ include/eld/Target/ELFEmulation.h
+ include/eld/Target/ELFSegmentFactory.h
+ include/eld/Target/ELFSegment.h
+ include/eld/Target/GNULDBackend.h
+ include/eld/Target/LDFileFormat.h
+ include/eld/Target/Relocator.h
+ include/eld/Target/TargetInfo.h
+ include/eld/Target/TargetMachine.h
+ include/eld/Writers/ELFObjectWriter.h
+ include/eld/Writers/SymDefWriter.h
+ lib/BranchIsland/BranchIsland.cpp
+ lib/BranchIsland/BranchIslandFactory.cpp
+ lib/BranchIsland/StubFactory.cpp
+ lib/Config/GeneralOptions.cpp
+ lib/Config/LinkerConfig.cpp
+ lib/Config/TargetOptions.cpp
+ lib/Core/Linker.cpp
+ lib/Core/LinkerScript.cpp
+ lib/Core/Module.cpp
+ lib/Diagnostics/Diagnostic.cpp
+ lib/Diagnostics/DiagnosticEngine.cpp
+ lib/Diagnostics/DiagnosticInfos.cpp
+ lib/Diagnostics/DiagnosticPrinter.cpp
+ lib/Diagnostics/MsgHandler.cpp
+ lib/Fragment/FillFragment.cpp
+ lib/Fragment/Fragment.cpp
+ lib/Fragment/FragmentRef.cpp
+ lib/Fragment/GNUVerDefFragment.cpp
+ lib/Fragment/GNUVerNeedFragment.cpp
+ lib/Fragment/GNUVerSymFragment.cpp
+ lib/Fragment/RegionFragment.cpp
+ lib/Fragment/Stub.cpp
+ lib/Fragment/TargetFragment.cpp
+ lib/GarbageCollection/GarbageCollection.cpp
+ lib/Input/ELDDirectory.cpp
+ lib/Input/InputAction.cpp
+ lib/Input/InputBuilder.cpp
+ lib/Input/Input.cpp
+ lib/Input/SearchDirs.cpp
+ lib/Object/GroupReader.cpp
+ lib/Object/LibReader.cpp
+ lib/Object/ObjectBuilder.cpp
+ lib/Object/ObjectLinker.cpp
+ lib/Object/SectionMap.cpp
+ lib/Readers/ELFSection.cpp
+ lib/Script/Assignment.cpp
+ lib/Script/EntryCmd.cpp
+ lib/Script/FileToken.cpp
+ lib/Script/InputSectDesc.cpp
+ lib/Script/InputToken.cpp
+ lib/Script/NameSpec.cpp
+ lib/Script/OutputFormatCmd.cpp
+ lib/Script/OutputSectDesc.cpp
+ lib/Script/ScriptAction.cpp
+ lib/Script/ScriptCommand.cpp
+ lib/Script/ScriptFile.cpp
+ lib/Script/ScriptReader.cpp
+ lib/Script/ScriptSymbol.cpp
+ lib/Script/SearchDirCmd.cpp
+ lib/Script/SectionsCmd.cpp
+ lib/Script/StringList.cpp
+ lib/Script/StrToken.cpp
+ lib/Script/WildcardPattern.cpp
+ lib/Support/Path.cpp
+ lib/Support/Target.cpp
+ lib/Support/TargetRegistry.cpp
+ lib/SymbolResolver/IRBuilder.cpp
+ lib/SymbolResolver/LDSymbol.cpp
+ lib/SymbolResolver/NamePool.cpp
+ lib/SymbolResolver/ResolveInfo.cpp
+ lib/SymbolResolver/Resolver.cpp
+ lib/SymbolResolver/StaticResolver.cpp
+ lib/Target/AArch64/AArch64Emulation.cpp
+ lib/Target/AArch64/AArch64GOT.h
+ lib/Target/AArch64/AArch64.h
+ lib/Target/AArch64/AArch64Info.cpp
+ lib/Target/AArch64/AArch64Info.h
+ lib/Target/AArch64/AArch64InsnHelpers.h
+ lib/Target/AArch64/AArch64LDBackend.cpp
+ lib/Target/AArch64/AArch64LDBackend.h
+ lib/Target/AArch64/AArch64LinuxInfo.h
+ lib/Target/AArch64/AArch64PLT.h
+ lib/Target/AArch64/AArch64RelocationFunctions.h
+ lib/Target/AArch64/AArch64RelocationHelpers.h
+ lib/Target/AArch64/AArch64Relocator.h
+ lib/Target/ARM/ARMEmulation.cpp
+ lib/Target/ARM/ARMGOT.cpp
+ lib/Target/ARM/ARMGOT.h
+ lib/Target/ARM/ARM.h
+ lib/Target/ARM/ARMInfo.cpp
+ lib/Target/ARM/ARMInfo.h
+ lib/Target/ARM/ARMLDBackend.cpp
+ lib/Target/ARM/ARMLDBackend.h
+ lib/Target/ARM/ARMPLT.cpp
+ lib/Target/ARM/ARMPLT.h
+ lib/Target/ARM/ARMRelocationFunctions.h
+ lib/Target/ARM/ARMRelocator.cpp
+ lib/Target/ARM/ARMRelocator.h
+ lib/Target/ARM/TargetInfo/ARMTargetInfo.cpp
+ lib/Target/ELFDynamic.cpp
+ lib/Target/ELFEmulation.cpp
+ lib/Target/ELFSegment.cpp
+ lib/Target/ELFSegmentFactory.cpp
+ lib/Target/GNULDBackend.cpp
+ lib/Target/Hexagon/HexagonDepDefines.h
+ lib/Target/Hexagon/HexagonFindMask.cpp
+ lib/Target/Hexagon/HexagonRelocationInfo.h
+ lib/Target/LDFileFormat.cpp
+ lib/Target/Relocator.cpp
+ lib/Target/TargetInfo.cpp
+ lib/Writers/ELFObjectWriter.cpp
+ tools/eld/eld.cpp
+ tools/LSParserVerifier/LSParserVerifier.cpp
+Copyright: 2011-2014 MediaTek Inc.
+           Qualcomm Technologies, Inc. and/or its subsidiaries.
+License: BSD-3-Clause and NCSA
+Comment:
+ ELD is derived from MCLinker. These files carry an MCLinker notice saying
+ they are distributed under the University of Illinois Open Source License
+ and referring to MCLinker's LICENSE.TXT, which is not in the ELD sources;
+ the copyright holder is taken from MCLinker's LICENSE.TXT, see
+ https://github.com/mclinker/mclinker/blob/master/LICENSE.TXT
+
+Files:
+ test/UnitTests/DiagnosticFrameworkTests/DiagnosticFrameworkTest.cpp
+ test/UnitTests/DiagnosticFrameworkTests/DiagnosticFrameworkTest.h
+ test/UnitTests/InputFileTests/InputFileTest.cpp
+ test/UnitTests/InputFileTests/InputFileTest.h
+ test/UnitTests/LinkerDriverTests/LinkerDriverTest.cpp
+ test/UnitTests/LTOPreserveListTests/LTOPreserveListTest.cpp
+ test/UnitTests/LTOPreserveListTests/LTOPreserveListTest.h
+ test/UnitTests/ProgramHeaderTests/ProgramHeaderTest.cpp
+ test/UnitTests/StaticResolverTests/StaticResolverTest.cpp
+ test/UnitTests/StaticResolverTests/StaticResolverTest.h
+ test/UnitTests/SymbolResolutionTests/SymbolResolutionTest.cpp
+ test/UnitTests/SymbolResolutionTests/SymbolResolutionTest.h
+ test/UnitTests/TarReaderTests/TarReaderTest.cpp
+Copyright: 2011-2014 MediaTek Inc.
+           Qualcomm Technologies, Inc. and/or its subsidiaries.
+License: NCSA
+Comment:
+ These unit tests only carry the MCLinker notice, see above.
+
+Files:
  include/eld/Driver/GnuLinkerOptions.td
  include/eld/ScriptParser/ScriptLexer.h
  include/eld/ScriptParser/ScriptParser.h
@@ -100,3 +340,33 @@ License: Apache-2.0 with LLVM exception
  prospectively choose to deem waived or otherwise exclude such Section(s) of
  the License, but only in their entirety and only with respect to the Combined
  Software.
+
+License: NCSA
+ University of Illinois/NCSA Open Source License
+ .
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to
+ deal with the Software without restriction, including without limitation the
+ rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ sell copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+     * Redistributions of source code must retain the above copyright notice,
+       this list of conditions and the following disclaimers.
+ .
+     * Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimers in the
+       documentation and/or other materials provided with the distribution.
+ .
+     * Neither the names of the LLVM Team, University of Illinois at
+       Urbana-Champaign, nor the names of its contributors may be used to
+       endorse or promote products derived from this Software without
+       specific prior written permission.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+ CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH
+ THE SOFTWARE.
