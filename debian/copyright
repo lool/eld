@@ -11,6 +11,11 @@ Files: debian/*
 Copyright: Qualcomm Technologies, Inc. and/or its subsidiaries.
 License: BSD-3-Clause
 
+Files: lib/Target/RISCV/RISCVRelocationInternal.h
+Copyright: 2021 Qualcomm Innovation Center, Inc.
+           Qualcomm Technologies, Inc. and/or its subsidiaries.
+License: BSD-3-Clause
+
 Files:
  include/eld/ScriptParser/ScriptLexer.h
  include/eld/ScriptParser/ScriptParser.h
