@@ -1,6 +1,15 @@
 # Private prefix mirroring upstream bin/ lib/ include/ install layout.
 eld: repeated-path-segment lib [usr/lib/eld/lib/]
+# ld.eld is linked to from /usr/bin; the per-target drivers and
+# YAMLMapParser.py are left in the private prefix.
+eld: executable-in-usr-lib [usr/lib/eld/bin/ld.eld]
+eld: executable-in-usr-lib [usr/lib/eld/tools/bin/YAMLMapParser.py]
 # libLW.so.4 is a private library in /usr/lib/eld/lib.
 eld: package-has-unnecessary-activation-of-ldconfig-trigger
 # Qualcomm policies are not to use a copyright year.
 eld: copyright-without-copyright-notice
+# Typos in upstream messages, which some tests check.
+eld: spelling-error-in-binary Dont Don't [usr/lib/eld/lib/libLW.so.4]
+eld: spelling-error-in-binary Initalized Initialized [usr/lib/eld/lib/libLW.so.4]
+eld: spelling-error-in-binary arugment argument [usr/lib/eld/lib/libLW.so.4]
+eld: spelling-error-in-binary retrive retrieve [usr/lib/eld/lib/libLW.so.4]
