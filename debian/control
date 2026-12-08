@@ -3,12 +3,18 @@ Section: devel
 Priority: optional
 Maintainer: Loïc Minier <lool@debian.org>
 Build-Depends:
+ clang-23 <!nocheck>,
  cmake,
  debhelper-compat (= 14),
+ libgtest-dev <!nocheck>,
  libpolly-23-dev,
  libzstd-dev,
+ llvm-23 <!nocheck>,
  llvm-23-dev,
+ llvm-23-tools <!nocheck>,
  ninja-build,
+ python3:any <!nocheck>,
+ python3-yaml <!nocheck>,
 Standards-Version: 4.7.4
 Homepage: https://github.com/qualcomm/eld
 Vcs-Browser: https://salsa.debian.org/debian/eld
