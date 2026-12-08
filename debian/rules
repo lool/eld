@@ -8,6 +8,11 @@ LLVM_VERSION := 23
 LLVM_PREFIX := /usr/lib/llvm-$(LLVM_VERSION)
 ELD_PREFIX := /usr/lib/eld
 
+# Build with the clang matching LLVM, like LLVM itself and upstream; but
+# with libstdc++, as libLLVM is.
+export CC := clang-$(LLVM_VERSION)
+export CXX := clang++-$(LLVM_VERSION)
+
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 ELD_INCLUDE_TESTS := ON
 else
@@ -15,8 +20,8 @@ ELD_INCLUDE_TESTS := OFF
 endif
 
 # Tests depending on the build environment:
-# - ELDExpectedErrors expects the diagnostics of clang with libc++ from the
-#   C++ compiler used for the build;
+# - ELDExpectedErrors compiles with -stdlib=libc++, but libc++ is not
+#   installed as ELD uses libstdc++;
 # - FlagOverwrite expects a .comment section large enough to overlap .text,
 #   but the version strings of Debian's clang and of ELD are shorter;
 # - LinkerScriptPadding3 and these ARM tests check code sizes or addresses

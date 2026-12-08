@@ -2,7 +2,7 @@ Source: eld
 Section: devel
 Maintainer: Loïc Minier <lool@debian.org>
 Build-Depends:
- clang-23 <!nocheck>,
+ clang-23,
  cmake,
  debhelper-compat (= 14),
  libgtest-dev <!nocheck>,
