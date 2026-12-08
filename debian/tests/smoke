@@ -1,6 +1,6 @@
 #!/bin/sh
 # Link a trivial freestanding program for each supported target and check
-# the result with llvm-readelf.
+# the result with llvm-readelf, then link one through clang -fuse-ld=eld.
 set -eu
 
 cd "${AUTOPKGTEST_TMP:-$(mktemp -d)}"
@@ -35,3 +35,9 @@ done
 echo "== ld.eld -m elf_x86_64"
 ld.eld -m elf_x86_64 -static -e _start start-x86_64-linux-gnu.o -o start.elf
 llvm-readelf -h start.elf | grep -E "Type:.*EXEC"
+
+echo "== clang -fuse-ld=eld"
+clang --target=x86_64-linux-gnu -fuse-ld=eld -ffreestanding -fno-pic -O1 \
+    -nostdlib -static start.c -o start-clang.elf
+llvm-readelf -h start-clang.elf | grep -E "Type:.*EXEC"
+llvm-readelf -p .comment start-clang.elf | grep -E "Linker [0-9]"
