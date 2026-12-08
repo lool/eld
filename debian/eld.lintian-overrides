@@ -2,3 +2,5 @@
 eld: repeated-path-segment lib [usr/lib/eld/lib/]
 # libLW.so.4 is a private library in /usr/lib/eld/lib.
 eld: package-has-unnecessary-activation-of-ldconfig-trigger
+# Qualcomm policies are not to use a copyright year.
+eld: copyright-without-copyright-notice
