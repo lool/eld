@@ -59,6 +59,9 @@ override_dh_auto_configure:
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	# lit imports test formats from the source tree; don't write their
+	# bytecode there.
+	PYTHONDONTWRITEBYTECODE=1 \
 	LIT_FILTER_OUT='$(subst $(space),|,$(strip $(TESTS_FILTER_OUT)))' \
 		dh_auto_build -- -k 0 check-eld
 endif
