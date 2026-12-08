@@ -3,6 +3,9 @@
 # the result with llvm-readelf, then link one through clang -fuse-ld=eld.
 set -eu
 
+# Use the LLVM version ELD is built with.
+PATH="/usr/lib/llvm-23/bin:$PATH"
+
 cd "${AUTOPKGTEST_TMP:-$(mktemp -d)}"
 
 cat > start.c <<EOC
